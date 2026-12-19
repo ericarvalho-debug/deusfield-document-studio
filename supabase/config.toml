@@ -1,0 +1,4 @@
+project_id = "vbwtixjvrtxlfcjrenkn"
+
+[functions.document-builder]
+verify_jwt = true

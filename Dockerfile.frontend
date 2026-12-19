@@ -1,0 +1,29 @@
+# Dockerfile.frontend - Frontend React (Static) para Fly.io
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Copia package.json
+COPY frontend/package*.json ./frontend/
+
+# Instala dependências
+RUN cd frontend && npm install --legacy-peer-deps
+
+# Copia código do frontend
+COPY frontend/ ./frontend/
+
+# Build de produção
+RUN cd frontend && npm run build
+
+# Stage de produção - nginx para servir estático
+FROM nginx:alpine
+
+# Copia build do frontend
+COPY --from=builder /app/frontend/build /usr/share/nginx/html
+
+# Configuração nginx para SPA (react-router)
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]

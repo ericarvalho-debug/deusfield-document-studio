@@ -1,0 +1,20 @@
+{
+  "source": "https://github.com/edhstore159-arch/deusfiel/tree/main",
+  "capabilities": [
+    {"capability":"code","source":"GitHub repository","outcome":"migrate","status":"in_progress","next_action":"Import the root Vite application and preserve its routes."},
+    {"capability":"schema","source":"supabase/migrations","outcome":"migrate","status":"pending","next_action":"Review and apply compatible migrations to Lovable Cloud."},
+    {"capability":"records","source":"No record export supplied","outcome":"pending","status":"blocked","next_action":"Request filtered CSV or JSON exports after preview."},
+    {"capability":"auth identities","source":"Supabase authentication plus legacy local fallbacks","outcome":"migrate","status":"pending","next_action":"Use Lovable Cloud authentication and request original user exports."},
+    {"capability":"authorization","source":"Protected routes, admin guards and RLS migrations","outcome":"migrate","status":"pending","next_action":"Preserve access boundaries and verify representative permissions."},
+    {"capability":"uploaded file bytes","source":"Supabase Storage references; no export supplied","outcome":"pending","status":"blocked","next_action":"Request storage export if existing files must be migrated."},
+    {"capability":"external providers","source":"AI, WhatsApp, Instagram and related integrations","outcome":"preserve","status":"pending","next_action":"Preserve compatible provider integrations and verify safe paths."},
+    {"capability":"public endpoints","source":"Express and Supabase function routes","outcome":"preserve","status":"pending","next_action":"Keep existing public endpoint implementations."},
+    {"capability":"callbacks","source":"Instagram OAuth and authentication callbacks","outcome":"preserve","status":"pending","next_action":"Update callback URLs during cutover."},
+    {"capability":"webhooks","source":"WhatsApp webhooks","outcome":"preserve","status":"pending","next_action":"Verify signatures and update provider webhook URLs during cutover."},
+    {"capability":"schedules","source":"No managed schedule export supplied","outcome":"inspect","status":"pending","next_action":"Inspect schedule call sites and preserve detected jobs."},
+    {"capability":"secrets","source":"Environment variable names only","outcome":"preserve","status":"pending","next_action":"Request required provider values through secure secret forms before live verification."},
+    {"capability":"document creation","source":"DocumentBuilder and document-builder function","outcome":"fix","status":"in_progress","next_action":"Fix silent timeouts, response parsing, editor state and exports; add regression tests."},
+    {"capability":"cutover","source":"Existing hosted services","outcome":"pending","status":"pending","next_action":"Record provider URL changes without removing existing callers."},
+    {"capability":"verification","source":"Build, tests and preview","outcome":"verify","status":"pending","next_action":"Run focused tests, project checks and browser verification."}
+  ]
+}
