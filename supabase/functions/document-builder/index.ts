@@ -1,6 +1,17 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { GatewayError, streamResponse } from "npm:@lovable.dev/ai-gateway";
+import { z } from "npm:zod@3.25.76";
 import { parseDocumentBuilderResponse } from "../_shared/document-response.ts";
+
+const REQUEST_SCHEMA = z.object({
+  message: z.string().trim().min(1, "Descreva o documento que deseja criar.").max(20_000, "A descrição é muito longa. Reduza o texto e tente novamente."),
+  history: z.array(z.object({
+    role: z.string().optional(),
+    content: z.unknown().optional(),
+  })).max(30).optional().default([]),
+  project_files: z.record(z.string(), z.unknown()).optional().default({}),
+  document_type: z.string().trim().min(1).max(100).optional().default("Petição Inicial"),
+}).strict();
 
 const SYSTEM_PROMPT = `Você é um construtor de documentos jurídicos profissional brasileiro. Sua função é criar, editar e aprimorar documentos jurídicos completos e tecnicamente corretos.
 

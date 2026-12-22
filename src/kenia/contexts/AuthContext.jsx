@@ -25,15 +25,6 @@ function buildMongoUser(u) {
   };
 }
 
-const DEMO_USERS = [
-  { email: "admin@kenia-garcia.com.br", password: "Kenia@Admin2026", id: "demo-admin", name: "Dr. Demo", oab: "000000/SP" },
-  { email: "demo@kenia-garcia.com.br", password: "demo123", id: "demo-2", name: "Dr. Demo", oab: "000000/SP" },
-];
-
-function findDemoUser(email, password) {
-  return DEMO_USERS.find((u) => u.email === email && u.password === password);
-}
-
 function isNetworkError(err) {
   const msg = String(err?.message || err || "").toLowerCase();
   return (
@@ -76,7 +67,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const provider = localStorage.getItem("auth_provider");
-    if (provider === "mongodb" || provider === "demo") {
+    if (provider === "mongodb") {
       const token = localStorage.getItem("lf_token");
       const stored = localStorage.getItem("lf_user");
       if (token && stored) {
@@ -113,118 +104,32 @@ export function AuthProvider({ children }) {
 
 
   const login = async (email, password) => {
-    // 1) Tentar Supabase com timeout curto
-    try {
-      let { data, error } = await withTimeout(
-        supabase.auth.signInWithPassword({ email, password }),
-        SUPABASE_TIMEOUT_MS
-      );
-      if (error) throw error;
-      const built = buildUser(data.user);
-      setUser(built);
-      localStorage.setItem("auth_provider", "supabase");
-      setLoading(false);
-      return built;
-    } catch (supabaseErr) {
-      // Se erro de autenticação (inclui oauth_invalid_state), limpar e tentar fallback
-      if (isAuthError(supabaseErr)) {
-        try { await supabase.auth.signOut(); } catch {}
-        try {
-          Object.keys(localStorage)
-            .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
-            .forEach((k) => localStorage.removeItem(k));
-        } catch {}
-      }
-      // 2) Fallback backend MongoDB (/auth/login)
-      try {
-        const { data } = await api.post("/auth/login", { email, password });
-        localStorage.setItem("lf_token", data.token);
-        localStorage.setItem("lf_user", JSON.stringify(data.user));
-        localStorage.setItem("auth_provider", "mongodb");
-        const built = buildMongoUser(data.user);
-        setUser(built);
-        setLoading(false);
-        return built;
-      } catch (mongoErr) {
-        // 3) Último recurso: modo demo local com credenciais pré-configuradas
-        const demo = findDemoUser(email, password);
-        if (demo) {
-          localStorage.setItem("auth_provider", "demo");
-          localStorage.setItem("lf_user", JSON.stringify(demo));
-          const built = buildMongoUser(demo);
-          setUser(built);
-          setLoading(false);
-          return built;
-        }
-        throw supabaseErr;
-      }
-    }
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    const built = buildUser(data.user);
+    setUser(built);
+    localStorage.setItem("auth_provider", "supabase");
+    setLoading(false);
+    return built;
   };
 
   const register = async (payload) => {
     const { email, password, name, oab } = payload;
-    // 1) Tentar Supabase com timeout curto
-    try {
-      const { data, error } = await withTimeout(
-        supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/app`,
-            data: { name, oab },
-          },
-        }),
-        SUPABASE_TIMEOUT_MS
-      );
-      if (error) throw error;
-      if (!data.session) {
-        const signIn = await supabase.auth.signInWithPassword({ email, password });
-        if (signIn.error) throw signIn.error;
-        const built = buildUser(signIn.data.user);
-        setUser(built);
-        localStorage.setItem("auth_provider", "supabase");
-        setLoading(false);
-        return built;
-      }
-      const built = buildUser(data.user);
-      setUser(built);
-      localStorage.setItem("auth_provider", "supabase");
-      setLoading(false);
-      return built;
-    } catch (supabaseErr) {
-      // Se erro de autenticação (inclui oauth_invalid_state), limpar e tentar fallback
-      if (isAuthError(supabaseErr)) {
-        try { await supabase.auth.signOut(); } catch {}
-        try {
-          Object.keys(localStorage)
-            .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
-            .forEach((k) => localStorage.removeItem(k));
-        } catch {}
-      }
-      // 2) Fallback backend MongoDB (/auth/register)
-      try {
-        const { data } = await api.post("/auth/register", { email, password, name, oab });
-        localStorage.setItem("lf_token", data.token);
-        localStorage.setItem("lf_user", JSON.stringify(data.user));
-        localStorage.setItem("auth_provider", "mongodb");
-        const built = buildMongoUser(data.user);
-        setUser(built);
-        setLoading(false);
-        return built;
-      } catch (mongoErr) {
-        // 3) Último recurso: modo demo local com credenciais pré-configuradas
-        const demo = findDemoUser(email, password);
-        if (demo) {
-          localStorage.setItem("auth_provider", "demo");
-          localStorage.setItem("lf_user", JSON.stringify(demo));
-          const built = buildMongoUser(demo);
-          setUser(built);
-          setLoading(false);
-          return built;
-        }
-        throw supabaseErr;
-      }
-    }
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: window.location.origin,
+        data: { name, oab },
+      },
+    });
+    if (error) throw error;
+    if (!data.session) return { needsEmailConfirmation: true };
+    const built = buildUser(data.user);
+    setUser(built);
+    localStorage.setItem("auth_provider", "supabase");
+    setLoading(false);
+    return built;
   };
 
   const logout = async () => {
