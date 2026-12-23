@@ -4,6 +4,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "https://deusfielbak.onrender.com",
   "https://deusfield-document-studio.lovable.app",
   "https://preview--deusfield-document-studio.lovable.app",
+  "https://07811a51-15a9-48ee-b06e-9192a06a97cb.lovableproject.com",
   "http://localhost:5173",
   "http://localhost:8080",
   "http://localhost:3000",
