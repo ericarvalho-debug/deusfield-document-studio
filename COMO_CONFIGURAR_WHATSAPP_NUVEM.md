@@ -42,10 +42,10 @@ Apague `OLLAMA_URL` e `FCC_BASE_URL` se apontarem para ngrok.
 | Variável | Valor |
 |---|---|
 | `VITE_BACKEND_URL` | `https://backend-gygy.onrender.com` |
-| `VITE_BAILEYS_URL` | endereço da Railway (passo 1.2) |
-| `VITE_BAILEYS_INTERNAL_TOKEN` | a mesma senha da Railway |
 | `VITE_SUPABASE_URL` | `https://uzzbgjwpfxokagrvmdoa.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | chave *anon* do Supabase |
+
+O navegador chama o backend; somente o backend encaminha solicitações para a Railway usando `BAILEYS_URL` e `BAILEYS_INTERNAL_TOKEN`. Não configure o endereço nem o token da Railway como variáveis `VITE_*`.
 
 Apague `VITE_OLLAMA_URL` se apontar para ngrok. Depois: **Manual Deploy → Clear build cache & deploy** (variáveis `VITE_` só valem após novo build).
 
@@ -80,6 +80,6 @@ Chaves que estavam escritas no GitHub (`render.yaml`, docs) devem ser **trocadas
 O histórico do Git ainda guarda as chaves antigas; por isso trocá-las é obrigatório.
 
 ## Problemas comuns
-- **"Token do WhatsApp inválido"** → as 3 senhas (`BAILEYS_INTERNAL_TOKEN` Railway, backend e `VITE_BAILEYS_INTERNAL_TOKEN`) não estão iguais.
-- **"Não foi possível falar com o serviço do WhatsApp"** → `VITE_BAILEYS_URL` errado ou Railway fora do ar (veja Deploy Logs).
+- **"Falha de autenticação do serviço"** → `BAILEYS_INTERNAL_TOKEN` do backend não corresponde ao token configurado na Railway.
+- **"Não foi possível alcançar o serviço Baileys"** → confirme `BAILEYS_URL` no backend e verifique se o serviço Railway está ativo.
 - **"Sessão em uso em outro servidor"** → algum outro serviço (antigo na Render ou no seu PC) ainda está com o WhatsApp. Desligue-o e clique **Reconectar**.

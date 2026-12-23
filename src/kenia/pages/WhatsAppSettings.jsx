@@ -163,7 +163,8 @@ export default function WhatsAppSettings() {
         if (shouldFetchQr) {
           try {
             const { data: qr } = await api.get("/whatsapp/baileys/qr");
-            setBaileysQr(qr);
+            const candidate = await pickQrCandidate(qr);
+            setBaileysQr(candidate ? { ...qr, qr: candidate } : qr);
           } catch { /* ignore qr fetch errors */ }
         }
       }
@@ -176,12 +177,13 @@ export default function WhatsAppSettings() {
         setTimeout(pollBaileys, 3000);
         return;
       }
-      const msg =
-        e?.response?.status === 401
-          ? "Token do WhatsApp inválido: VITE_BAILEYS_INTERNAL_TOKEN (Render) deve ser igual a BAILEYS_INTERNAL_TOKEN (Railway)."
-          : e?.response?.status
-            ? `O serviço do WhatsApp respondeu com erro ${e.response.status}. Tente Reconectar em instantes.`
-            : "Não foi possível falar com o serviço do WhatsApp na Railway. Verifique se ele está online e se VITE_BAILEYS_URL está correto.";
+      const msg = e?.response?.status === 401
+        ? "Acesso não autorizado pelo backend. Verifique a autenticação da sessão."
+        : e?.response?.data?.last_error
+          || e?.response?.data?.error
+          || (e?.response?.status
+            ? `O backend respondeu com erro ${e.response.status}. Tente novamente em instantes.`
+            : "Não foi possível falar com o backend. Verifique a conexão e o status do serviço.");
       setBaileysStatus((prev) => prev?.connected ? prev : { ok: false, connected: false, state: "offline", last_error: msg });
     }
   };
@@ -229,15 +231,18 @@ export default function WhatsAppSettings() {
       setTimeout(async () => {
         try {
           const { data: qr } = await api.get("/whatsapp/baileys/qr");
-          setBaileysQr(qr);
+          const candidate = await pickQrCandidate(qr);
+          setBaileysQr(candidate ? { ...qr, qr: candidate } : qr);
         } catch {}
         pollBaileys();
       }, 1500);
     } catch (e) {
-      const detail = e?.response?.status
-        ? `HTTP ${e.response.status} em /whatsapp/baileys/reconnect`
-        : (e?.message || "sem resposta");
-      toast.error(`Erro ao reconectar (${detail}). Verifique se o serviço Baileys está no ar e a URL em VITE_BAILEYS_URL.`, { duration: 10000 });
+      const detail = e?.response?.data?.error
+        || e?.response?.data?.last_error
+        || (e?.response?.status
+          ? `HTTP ${e.response.status} em /whatsapp/baileys/reconnect`
+          : e?.message || "sem resposta");
+      toast.error(`Erro ao reconectar (${detail}). Verifique a conexão com o backend e a configuração do serviço Baileys.`, { duration: 10000 });
     } finally {
       setBaileysLoggingOut(false);
     }
@@ -337,7 +342,7 @@ export default function WhatsAppSettings() {
     const candidates = [
       data?.data?.value, data?.data?.qrcode, data?.data?.image, data?.data?.base64,
       data?.data?.qrCode, data?.data?.qr, data?.value, data?.qrcode, data?.image,
-      data?.base64, data?.qrCode, data?.qr, data?.png,
+      data?.base64, data?.qrCode, data?.qr, data?.png, data?.raw, data?.qr_raw,
       typeof data === "string" ? data : null,
     ];
     for (const c of candidates) {
@@ -826,6 +831,11 @@ export default function WhatsAppSettings() {
                           <AlertTriangle className="w-4 h-4 shrink-0" />
                           Site estático ativo
                         </div>
+                      ) : baileysStatus?.state === "unauthorized" ? (
+                        <div className="flex items-center gap-2 text-rose-700 font-medium">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          Falha de autenticação do serviço
+                        </div>
                       ) : baileysStatus?.state === "offline" ? (
                         <div className="flex items-center gap-2 text-gold-700 font-medium">
                           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -845,7 +855,7 @@ export default function WhatsAppSettings() {
                           Número real da central: <code className="bg-white px-1.5 py-0.5 rounded text-[11px]">{centerPhone}</code>
                         </div>
                       )}
-                      {baileysStatus?.last_error && (baileysStatus?.state === "conflicted" || baileysStatus?.state === "offline" || baileysStatus?.state === "static") && (
+                      {baileysStatus?.last_error && !baileysStatus?.connected && (
                         <div className="text-xs text-gold-800 mt-2 p-2 bg-gold-50 border border-gold-200 rounded" data-testid="baileys-conflict-msg">
                           ⚠️ {baileysStatus.last_error}
                         </div>

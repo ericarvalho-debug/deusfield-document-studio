@@ -2,17 +2,6 @@ import axios from "axios";
 import { supabase } from "@/integrations/supabase/client";
 import { loadChatConfig } from "@/kenia/storage/chatSecretary";
 
-const readBackendOverride = () => {
-  try {
-    const stored = (localStorage.getItem("kenia:baileys-backend-url") || "").trim().replace(/\/$/, "");
-    // URLs antigas de túnel (ngrok) ou do computador local não funcionam na nuvem.
-    if (DEAD_BACKENDS.has(stored) || /ngrok|localhost|127\.0\.0\.1/i.test(stored)) {
-      localStorage.removeItem("kenia:baileys-backend-url");
-      return "";
-    }
-    return stored;
-  } catch { return ""; }
-};
 const readBaileysInstance = () => {
   try { return (localStorage.getItem("kenia:baileys-instance") || "").trim(); } catch { return ""; }
 };
@@ -28,11 +17,9 @@ const DEAD_BACKENDS = new Set([
 ]);
 const configuredBackend = (import.meta.env.VITE_BACKEND_URL || "").trim().replace(/\/$/, "");
 const BACKEND_URL = (DEAD_BACKENDS.has(configuredBackend) ? DEFAULT_BACKEND : configuredBackend || DEFAULT_BACKEND).replace(/\/$/, "");
-// Baileys pode rodar em um serviço separado do backend principal.
-const rawBaileysUrl = (readBackendOverride() || import.meta.env.VITE_BAILEYS_URL || configuredBackend || DEFAULT_BACKEND).trim().replace(/\/$/, "");
-const BAILEYS_URL = DEAD_BACKENDS.has(rawBaileysUrl) ? BACKEND_URL : rawBaileysUrl;
-const BAILEYS_TOKEN = (import.meta.env.VITE_BAILEYS_INTERNAL_TOKEN || "legalflow-baileys-2026").trim();
-export { BACKEND_URL };
+// O navegador usa o backend como proxy; o token da Railway fica apenas no servidor.
+const BAILEYS_URL = BACKEND_URL;
+export { BACKEND_URL, BAILEYS_URL };
 export const HAS_BACKEND = Boolean(BACKEND_URL);
 export const API = HAS_BACKEND ? `${BACKEND_URL}/api` : "";
 
@@ -1488,8 +1475,7 @@ liveApi.interceptors.request.use((cfg) => {
   // Injeta ?instance=<nome> nas rotas Baileys para suportar múltiplos números.
   const url = String(cfg.url || "");
   if (url.startsWith("/whatsapp/baileys")) {
-    cfg.baseURL = `${BAILEYS_URL}/api`;
-    cfg.headers["x-internal-token"] = BAILEYS_TOKEN;
+    // As rotas do backend encaminham as chamadas ao sidecar sem expor o token no cliente.
     const inst = readBaileysInstance();
     if (inst) {
       cfg.params = { ...(cfg.params || {}), instance: inst };
@@ -1503,6 +1489,9 @@ liveApi.interceptors.response.use(
   (r) => r,
   (err) => {
     if (err.response?.status === 401) {
+      if (String(err.config?.url || "").startsWith("/whatsapp/baileys")) {
+        return Promise.reject(err);
+      }
       localStorage.removeItem("lf_token");
       localStorage.removeItem("lf_user");
       if (!window.location.pathname.startsWith("/login") && window.location.pathname !== "/") {

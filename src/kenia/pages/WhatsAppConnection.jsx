@@ -134,7 +134,7 @@ export default function WhatsAppConnection() {
     setLoading(true);
     try {
       // Testa se o backend responde
-      const url = `${baseUrl.replace(/\/$/, "")}/health`;
+      const url = `${baseUrl.replace(/\/$/, "")}/api/health`;
       const res = await fetch(url, { method: "GET" });
       if (res.ok) {
         toast.success("Backend acessível ✓");

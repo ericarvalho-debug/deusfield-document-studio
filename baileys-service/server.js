@@ -140,8 +140,6 @@ async function startSock() {
     const { connection, lastDisconnect } = update;
     let qr = update.qr;
     if (qr) {
-      // Baileys 7 prefixa a URL wa.me; o WhatsApp só lê o conteúdo após '#'
-      qr = qr.includes('#') ? qr.split('#').pop() : qr;
       qrRaw = qr;
       try {
         qrDataUri = await QRCode.toDataURL(qr, { margin: 1, scale: 6 });
@@ -300,7 +298,7 @@ app.use(express.json({ limit: "4mb" }));
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", process.env.CORS_ORIGIN || "*");
   res.header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, x-internal-token, apikey, x-client-info");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, x-internal-token, x-baileys-instance, apikey, x-client-info");
   res.header("Access-Control-Max-Age", "86400");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();

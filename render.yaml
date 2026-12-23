@@ -19,12 +19,6 @@ services:
         value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6emJnandwZnhva2FncnZtZG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDk2NzgsImV4cCI6MjA5OTgyNTY3OH0.4lX8OydcmKTx_U2A0MvMCs1-ZBKpQUcKFjSFsNfBttc
       - key: VITE_BACKEND_URL
         value: https://backend-gygy.onrender.com
-      # Endereço público do serviço Baileys na Railway (ex: https://deusfiel-baileys.up.railway.app)
-      - key: VITE_BAILEYS_URL
-        sync: false
-      # Deve ser IGUAL ao BAILEYS_INTERNAL_TOKEN da Railway e do backend
-      - key: VITE_BAILEYS_INTERNAL_TOKEN
-        sync: false
     headers:
       - path: /assets/*
         name: Cache-Control

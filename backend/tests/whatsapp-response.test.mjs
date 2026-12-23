@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary } from '../whatsapp-response.js';
+import { SECRETARIA_SYSTEM_PROMPT } from '../legal-training.js';
 const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const fakeConsole = { log() {}, warn() {}, error() {} };
 const incoming = { phone: '5511999990000', jid: '123@lid', name: 'Cliente', text: 'Preciso de ajuda', message_id: 'test-id' };
@@ -13,7 +14,7 @@ function runtime(overrides = {}) {
   responseText, secretaryResponse, withDeadline, SUPABASE_URL: "https://example.invalid", SUPABASE_ANON_KEY: "public-test", requestCloudSecretary: async () => { throw Error("Use simulated backend providers"); }, sendSidecarText: async data => { sent.push(data); return { ok: true }; },
   whatsappConfig: { bot_enabled: true }, aiHistory: new Map(), conversationMode: new Map(),
   upsertContact() {}, appendMessage(jid, data) { messages.push(data); },
-  SECRETARIA_SYSTEM_PROMPT: 'Secretária', buildLocalLegalReply: () => 'Pode me contar o que aconteceu?',
+  SECRETARIA_SYSTEM_PROMPT, buildLocalLegalReply: () => 'Pode me contar o que aconteceu?',
   buildNonRepeatingFallback: () => 'Qual é sua dúvida?', isNearDuplicateReply: () => false,
   callChatAiFunction: async () => ({ response: 'Como posso ajudar?', provider: 'edge' }),
   callAI: async () => ({ ok: true, reply: 'Resposta alternativa.', provider: 'test' }),
@@ -164,6 +165,8 @@ test('both WhatsApp paths prefer the same multimodel provider with complete cont
     assert.equal(request.messages[0].content, prior[0].content);
     assert.equal(request.messages[2].content, incoming.text);
     assert.match(request.system, /Secretária/);
+    assert.match(request.system, /RACIOCÍNIO E RESPOSTA CONTEXTUAL/);
+    assert.match(request.system, /Não exponha raciocínio interno/);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].reply || sent[0].text, 'Ana, qual documento você recebeu?');
   }

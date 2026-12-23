@@ -57,7 +57,7 @@ git push origin main
 #### B. Atualize o serviço **backend-gygy** (se já existe)
 Adicione/atualize estas variáveis de ambiente:
 ```
-BAILEYS_URL = https://deusfiel-baileys.onrender.com
+BAILEYS_URL = https://baileys-whatsapp-production-a91ccddd.up.railway.app
 BACKEND_WEBHOOK = https://backend-gygy.onrender.com/api/whatsapp/webhook/baileys
 ```
 
@@ -65,9 +65,8 @@ BACKEND_WEBHOOK = https://backend-gygy.onrender.com/api/whatsapp/webhook/baileys
 Adicione estas variáveis de ambiente:
 ```
 VITE_BACKEND_URL = https://backend-gygy.onrender.com
-VITE_BAILEYS_URL = https://deusfiel-baileys.onrender.com
-VITE_BAILEYS_INTERNAL_TOKEN = legalflow-baileys-2026
 ```
+O frontend acessa Baileys pelo backend. Não configure o token interno como variável `VITE_*`.
 
 ---
 
@@ -131,13 +130,11 @@ Após o deploy do `deusfiel-baileys` estar **Live**:
 
 | Serviço | Variável | Valor |
 |---------|----------|-------|
-| **backend-gygy** | `BAILEYS_URL` | `https://deusfiel-baileys.onrender.com` |
+| **backend-gygy** | `BAILEYS_URL` | URL pública do serviço Baileys na Railway |
 | **backend-gygy** | `BACKEND_WEBHOOK` | `https://backend-gygy.onrender.com/api/whatsapp/webhook/baileys` |
 | **deusfiel-baileys** | `BACKEND_WEBHOOK` | `https://backend-gygy.onrender.com/api/whatsapp/webhook/baileys` |
 | **deusfiel-baileys** | `BAILEYS_INTERNAL_TOKEN` | `legalflow-baileys-2026` |
 | **Frontend** | `VITE_BACKEND_URL` | `https://backend-gygy.onrender.com` |
-| **Frontend** | `VITE_BAILEYS_URL` | `https://deusfiel-baileys.onrender.com` |
-| **Frontend** | `VITE_BAILEYS_INTERNAL_TOKEN` | `legalflow-baileys-2026` |
 
 ---
 
@@ -146,7 +143,7 @@ Após o deploy do `deusfiel-baileys` estar **Live**:
 - [ ] `deusfiel-baileys` deployado e **Live** no Render
 - [ ] Disco persistente `wa-auth-baileys` criado e montado
 - [ ] `backend-gygy` tem `BAILEYS_URL` apontando para o sidecar
-- [ ] Frontend tem `VITE_BAILEYS_URL` e `VITE_BACKEND_URL` corretos
+- [ ] Frontend tem `VITE_BACKEND_URL` correto
 - [ ] QR Code escaneado e status **"Conectado ✅"**
 - [ ] Botão **"Usar Baileys como provedor principal"** clicado
 - [ ] Teste de mensagem funcionando (IA responde)

@@ -3628,10 +3628,27 @@ const baileysRuntimeStatus = async () => {
           external: true,
         };
       }
+      return {
+        ok: false,
+        connected: false,
+        state: resp.status === 401 ? "unauthorized" : "offline",
+        last_error: resp.status === 401
+          ? "O serviço Baileys recusou a autenticação. Confira se BAILEYS_INTERNAL_TOKEN corresponde ao token configurado na Railway."
+          : `O serviço Baileys respondeu com HTTP ${resp.status}.`,
+        qr_available: false,
+        external: true,
+      };
     } catch (e) {
       console.warn("[baileysRuntimeStatus] Falha ao consultar serviço externo:", e?.message);
+      return {
+        ok: false,
+        connected: false,
+        state: "offline",
+        last_error: `Não foi possível alcançar o serviço Baileys: ${e?.message || "erro de rede"}`,
+        qr_available: false,
+        external: true,
+      };
     }
-    return { ok: false, connected: false, state: "offline", last_error: "O serviço do WhatsApp (Railway) não respondeu. Verifique se ele está online.", qr_available: false, external: true };
   }
 
   // Fallback: status interno
