@@ -1,7 +1,7 @@
 # fly.toml - Backend Node.js + Baileys (WhatsApp)
 # Deploy: fly deploy --config fly.toml
 
-app = "fcc-deusfiel"
+app = "deusfield-document-studio"
 primary_region = "iad"  # Ashburn, Virginia (mais próximo do BR disponível)
 
 [build]
@@ -31,10 +31,10 @@ primary_region = "iad"  # Ashburn, Virginia (mais próximo do BR disponível)
   processes = ["app"]
 
   [[http_service.checks]]
-    grace_period = "10s"
+    grace_period = "30s"
     interval = "30s"
     method = "GET"
-    path = "/health"
+    path = "/api/health"
     timeout = "5s"
 
 [mounts]

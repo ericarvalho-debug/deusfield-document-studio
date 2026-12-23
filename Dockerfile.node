@@ -5,6 +5,7 @@ WORKDIR /app
 
 # Dependências de sistema para Baileys (sharp, etc.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     python3 \
     make \
     g++ \
