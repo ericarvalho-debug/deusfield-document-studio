@@ -180,7 +180,7 @@ const readJsonReply = (data) =>
   ).trim();
 
 export default function ChatMultiModelo() {
-  const [selected, setSelected] = useState(MODELS.find((m) => m.id === "openrouter/free") || MODELS[0]);
+  const [selected, setSelected] = useState(MODELS.find((m) => m.id === "big-pickle") || MODELS[0]);
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: "assistant", content: "Olá! Escolha um modelo acima e comece a conversar." },
   ]);

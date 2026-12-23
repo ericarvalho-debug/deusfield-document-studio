@@ -1,6 +1,12 @@
 import { readChatSse } from "./chat-stream";
 import { JUDGE_BASE_PROMPT, AREA_PROMPTS } from "../../../supabase/functions/_shared/judge_prompt";
 
+export const DEFAULT_JUDGE_MODEL = "big-pickle";
+
+export function resolveJudgeModel(stored: string, availableModels: readonly string[]) {
+  return availableModels.includes(stored) ? stored : DEFAULT_JUDGE_MODEL;
+}
+
 async function readResponse(response: Response, onDelta: (text: string) => void): Promise<string> {
   if (!response.ok) throw new Error(`Juiz Virtual falhou (${response.status}): ${await response.text()}`);
   let reply: string;

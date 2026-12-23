@@ -40,10 +40,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/kenia/components/ui/
 import AutoImprovePanel from "@/kenia/components/AutoImprovePanel";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { requestJudgeReply } from "../lib/judge-response";
+import { DEFAULT_JUDGE_MODEL, requestJudgeReply, resolveJudgeModel } from "../lib/judge-response";
 import { requestJudgeAction, type JudgeAction } from "../lib/judge-actions";
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/judge-ai`;
 const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 type Attachment = { name: string; mime: string; dataUrl: string; kind: "image" | "pdf" };
@@ -63,7 +62,6 @@ const PROVIDER_COLORS: Record<string, string> = {
   openai: "bg-emerald-50 text-emerald-700 border-emerald-200",
   google: "bg-blue-50 text-blue-700 border-blue-200",
   anthropic: "bg-violet-50 text-violet-700 border-violet-200",
-  "claude-fcc": "bg-amber-50 text-amber-700 border-amber-200",
   zen: "bg-yellow-50 text-yellow-700 border-yellow-200",
 };
 
@@ -71,13 +69,11 @@ const PROVIDER_LABELS: Record<string, string> = {
   openai: "OpenAI",
   google: "Google",
   anthropic: "Anthropic",
-  "claude-fcc": "Claude FCC",
   zen: "OpenCode Zen",
 };
 
 const AGENTS = [
   { id: "big-pickle", label: "OpenCode Zen", desc: "Gratuito, sem limite, prioridade máxima", provider: "zen" },
-  { id: "claude-fcc", label: "Claude FCC", desc: "Gratuito, sem Emergent, prioridade", provider: "claude-fcc" },
   { id: "openai/gpt-5.5", label: "GPT-5.5", desc: "Máximo rigor técnico", provider: "openai" },
   { id: "openai/gpt-5.4", label: "GPT-5.4", desc: "Raciocínio previdenciário avançado", provider: "openai" },
   { id: "openai/gpt-5.2", label: "GPT-5.2", desc: "Análise complexa", provider: "openai" },
@@ -121,14 +117,6 @@ function Vote(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function getProviderFromId(id: string): string {
-  if (id === "big-pickle" || id === "zen") return "zen";
-  if (id === "claude-fcc") return "claude-fcc";
-  if (id.startsWith("openai/")) return "openai";
-  if (id.startsWith("google/")) return "google";
-  return "anthropic";
-}
-
 function groupBy<T>(arr: T[], key: (item: T) => string): { label: string; items: T[] }[] {
   const map = new Map<string, T[]>();
   for (const item of arr) {
@@ -146,8 +134,7 @@ export default function JuizVirtual() {
   const [configOpen, setConfigOpen] = useState(false);
   const [model, setModel] = useState<string>(() => {
     const stored = localStorage.getItem("juiz_model") || "";
-    const valid = AGENTS.some((a) => a.id === stored);
-    return valid ? stored : "claude-fcc";
+    return resolveJudgeModel(stored, AGENTS.map((agent) => agent.id));
   });
   const [area, setArea] = useState<string>(() => {
     const stored = localStorage.getItem("juiz_area") || "";
@@ -349,7 +336,7 @@ export default function JuizVirtual() {
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${configOpen ? "rotate-180" : ""}`} />
             <span className="text-muted-foreground">Configuração</span>
             <Badge variant="secondary" className="text-[10px] font-normal gap-1">
-              {selectedAgent?.label || "Claude FCC"}
+              {selectedAgent?.label || DEFAULT_JUDGE_MODEL}
               <span className="text-muted-foreground">·</span>
               {selectedArea?.label || "Geral"}
             </Badge>

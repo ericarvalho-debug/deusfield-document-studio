@@ -120,8 +120,14 @@ describe("Resposta completa do handler judge-ai", () => {
   });
 });
 
-import { requestJudgeReply } from "../kenia/lib/judge-response";
+import { DEFAULT_JUDGE_MODEL, requestJudgeReply, resolveJudgeModel } from "../kenia/lib/judge-response";
 describe("Juiz com chave inativa no serviço publicado", () => {
+  it("usa o mesmo modelo em nuvem da secretária e migra a seleção local antiga indisponível", () => {
+    const available = ["big-pickle", "google/gemini-2.5-flash", "openai/gpt-5.5"];
+    expect(DEFAULT_JUDGE_MODEL).toBe("big-pickle");
+    expect(resolveJudgeModel("claude-fcc", available)).toBe("big-pickle");
+    expect(resolveJudgeModel("google/gemini-2.5-flash", available)).toBe("google/gemini-2.5-flash");
+  });
   it("recupera o erro SSE antigo pelo multimodelo e preserva o protocolo jurídico", async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response('data: {"choices":[{"delta":{"content":"Erro: todos provedores falharam. Último erro: API key is inactive"}}]}\n\ndata: [DONE]\n\n'))
