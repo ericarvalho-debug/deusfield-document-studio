@@ -74,4 +74,38 @@ describe("autenticação pelo Lovable Cloud", () => {
       options: expect.objectContaining({ emailRedirectTo: window.location.origin }),
     }));
   });
+
+  it("consulta antiga não apaga uma sessão iniciada durante o login", async () => {
+    let resolveUser: (value: any) => void;
+    mocks.getUser.mockReturnValue(new Promise((resolve) => { resolveUser = resolve; }));
+    const { result } = setup();
+    const callback = mocks.onAuthStateChange.mock.calls[0][0];
+    await act(async () => {
+      callback("SIGNED_IN", { user: { id: "usuario-autenticado", email: "pessoa@example.com" } });
+    });
+    expect(result.current.user.id).toBe("usuario-autenticado");
+    await act(async () => { resolveUser({ data: { user: null }, error: null }); });
+    expect(result.current.user.id).toBe("usuario-autenticado");
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("não aceita usuário antigo salvo no navegador como sessão autenticada", async () => {
+    localStorage.setItem("auth_provider", "mongodb");
+    localStorage.setItem("lf_user", JSON.stringify({ id: "usuario-antigo" }));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+    expect(mocks.getUser).toHaveBeenCalled();
+  });
+
+  it("normaliza espaços no e-mail e exige uma sessão para entrar", async () => {
+    const user = { id: "usuario-autenticado", email: "pessoa@example.com" };
+    mocks.signInWithPassword.mockResolvedValue({ data: { user, session: { user } }, error: null });
+    const { result } = setup();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.login(" pessoa@example.com ", "senha-segura"); });
+    expect(mocks.signInWithPassword).toHaveBeenCalledWith({ email: "pessoa@example.com", password: "senha-segura" });
+    expect(result.current.user.id).toBe(user.id);
+  });
+
 });

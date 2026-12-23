@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { api } from "@/kenia/lib/api";
 
 const AuthContext = createContext(null);
 
@@ -15,98 +14,40 @@ function buildUser(authUser) {
   };
 }
 
-function buildMongoUser(u) {
-  if (!u) return null;
-  return {
-    id: u.id,
-    email: u.email,
-    name: u.name || (u.email ? u.email.split("@")[0] : ""),
-    oab: u.oab || null,
-  };
-}
-
-function isNetworkError(err) {
-  const msg = String(err?.message || err || "").toLowerCase();
-  return (
-    msg.includes("failed to fetch") ||
-    msg.includes("network error") ||
-    msg.includes("transport error") ||
-    msg.includes("fetch failed") ||
-    !err?.status
-  );
-}
-
-function isAuthError(err) {
-  const msg = String(err?.message || err || "").toLowerCase();
-  const code = String(err?.code || err?.name || "").toLowerCase();
-  return (
-    msg.includes("oauth_invalid_state") ||
-    msg.includes("invalid state") ||
-    msg.includes("session_not_found") ||
-    msg.includes("session from session_id") ||
-    msg.includes("jwt") ||
-    code.includes("session_not_found") ||
-    err?.status === 401 ||
-    err?.status === 403
-  );
-}
-
-const SUPABASE_TIMEOUT_MS = 6000;
-
-function withTimeout(promise, ms) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error("supabase_timeout")), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const provider = localStorage.getItem("auth_provider");
-    if (provider === "mongodb") {
-      const token = localStorage.getItem("lf_token");
-      const stored = localStorage.getItem("lf_user");
-      if (token && stored) {
-        try { setUser(buildMongoUser(JSON.parse(stored))); } catch { setUser(null); }
-      } else if (stored) {
-        try { setUser(buildMongoUser(JSON.parse(stored))); } catch { setUser(null); }
-      }
-      setLoading(false);
-      return;
-    }
+    let active = true;
+    let authChanged = false;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      authChanged = true;
       setUser(buildUser(session?.user ?? null));
-    });
-    // Valida a sessão atual no servidor. Se o session_id não existe mais
-    // (session_not_found), limpa tokens locais e força novo login.
-    supabase.auth.getUser().then(async ({ data, error }) => {
-      if (error) {
-        if (isAuthError(error)) {
-          try { await supabase.auth.signOut(); } catch {}
-          try {
-            Object.keys(localStorage)
-              .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
-              .forEach((k) => localStorage.removeItem(k));
-          } catch {}
-          setUser(null);
-        }
-      } else {
-        setUser(buildUser(data?.user ?? null));
-      }
       setLoading(false);
     });
-    return () => sub.subscription.unsubscribe();
+    // Uma consulta iniciada antes do login não pode apagar a nova sessão.
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active || authChanged) return;
+      setUser(error ? null : buildUser(data?.user ?? null));
+    }).catch(() => {
+      if (active && !authChanged) setUser(null);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
 
   const login = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw error;
     const built = buildUser(data.user);
+    if (!built || !data.session) throw new Error("Não foi possível iniciar sua sessão. Tente entrar novamente.");
     setUser(built);
     localStorage.setItem("auth_provider", "supabase");
     setLoading(false);

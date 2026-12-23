@@ -67,6 +67,8 @@ export default function Login() {
   const navigate = useNavigate();
   const { login, register, user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [authTab, setAuthTab] = useState("login");
   const [loginData, setLoginData] = useState({ email: "", password: "" });
 
   const [regData, setRegData] = useState({ name: "", email: "", password: "", oab: "" });
@@ -100,6 +102,7 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setAuthError("");
     try {
       await login(loginData.email, loginData.password);
       toast.success("Bem-vinda de volta");
@@ -107,11 +110,15 @@ export default function Login() {
       navigate(done ? "/app" : "/app/onboarding");
     } catch (err) {
       const msg = String(err?.message || "").toLowerCase();
-      if (msg.includes("rate") || msg.includes("limit")) {
-        toast.error("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
-      } else {
-        toast.error(err?.message || "Erro ao entrar");
-      }
+      const message = msg.includes("invalid login credentials")
+        ? "E-mail ou senha incorretos. Se você ainda não criou uma conta neste app, clique em Criar conta. Se já criou, use Esqueci minha senha."
+        : msg.includes("email not confirmed")
+        ? "Confirme sua conta pelo link enviado ao seu e-mail antes de entrar. Verifique também a pasta de spam."
+        : msg.includes("rate") || msg.includes("limit")
+        ? "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+        : "Não foi possível entrar. Verifique sua conexão e tente novamente.";
+      setAuthError(message);
+      toast.error(message);
     } finally { setLoading(false); }
   };
   // Após o callback do Google, o lovable SDK detecta os tokens na URL e dispara
@@ -155,6 +162,9 @@ export default function Login() {
       const result = await register(regData);
       if (result?.needsEmailConfirmation) {
         toast.success("Conta criada. Confirme o link enviado ao seu e-mail antes de entrar.");
+        setLoginData({ email: regData.email.trim(), password: "" });
+        setAuthError("Conta criada. Abra o link de confirmação enviado ao seu e-mail e depois entre com sua senha.");
+        setAuthTab("login");
         setRegData((current) => ({ ...current, password: "" }));
         return;
       }
@@ -268,7 +278,7 @@ export default function Login() {
           <DailyPromise />
 
           <Card className="p-8 border-nude-200 shadow-sm shadow-nude-900/5 bg-card">
-            <Tabs defaultValue="login">
+            <Tabs value={authTab} onValueChange={(value) => { setAuthTab(value); setAuthError(""); }}>
               <TabsList
                 className="grid w-full grid-cols-2 bg-nude-100 border border-nude-200"
                 data-testid="auth-tabs"
@@ -292,29 +302,36 @@ export default function Login() {
               <TabsContent value="login" className="mt-6">
                 <form onSubmit={handleLogin} className="space-y-5" data-testid="login-form">
                   <div>
-                    <Label className="text-nude-700 font-medium text-xs tracking-wider uppercase">
+                    <Label htmlFor="login-email" className="text-nude-700 font-medium text-xs tracking-wider uppercase">
                       E-mail
                     </Label>
                     <Input
                       type="email"
                       value={loginData.email}
                       onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                      id="login-email"
+                      autoComplete="email"
+                      required
                       data-testid="login-email"
                       className="mt-1.5 h-11 bg-card border-nude-200 focus-visible:ring-gold-400"
                     />
                   </div>
                   <div>
-                    <Label className="text-nude-700 font-medium text-xs tracking-wider uppercase">
+                    <Label htmlFor="login-password" className="text-nude-700 font-medium text-xs tracking-wider uppercase">
                       Senha
                     </Label>
                     <Input
                       type="password"
                       value={loginData.password}
                       onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                      id="login-password"
+                      autoComplete="current-password"
+                      required
                       data-testid="login-password"
                       className="mt-1.5 h-11 bg-card border-nude-200 focus-visible:ring-gold-400"
                     />
                   </div>
+                  {authError && <p role="alert" className="text-sm text-nude-700">{authError}</p>}
                   <Button
                     type="submit"
                     disabled={loading}

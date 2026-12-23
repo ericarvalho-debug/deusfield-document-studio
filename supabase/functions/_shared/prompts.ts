@@ -1,14 +1,16 @@
 // Shared helper for reading/writing evolved agent prompts from Supabase DB.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-let _adminClient: ReturnType<typeof createClient> | null = null;
+// Infer the concrete client rather than the return type of a generic factory.
+const createAdminClient = () => createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+);
+let _adminClient: ReturnType<typeof createAdminClient> | null = null;
 
 function getAdminClient() {
   if (!_adminClient) {
-    _adminClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
+    _adminClient = createAdminClient();
   }
   return _adminClient;
 }

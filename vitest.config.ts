@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "npm:@supabase/supabase-js@2/cors": "@supabase/supabase-js/cors",
+      "npm:@supabase/supabase-js@2": "@supabase/supabase-js",
+      "https://esm.sh/@supabase/supabase-js@2": "@supabase/supabase-js",
       "@": path.resolve(__dirname, "./src"),
     },
   },

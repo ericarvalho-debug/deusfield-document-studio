@@ -10,3 +10,9 @@
 - [ ] Publicar a função de documentos e validar o fluxo com IA.
 - [ ] Atualizar e publicar a versão verificada do app.
 - [ ] Dados e usuários existentes: aguardam exportações do serviço atual.
+
+## Acesso ao painel
+
+- [x] Corrigir inicialização da sessão e orientação para credenciais recusadas.
+- [x] Testar entrada, atualização da página e proteção do painel.
+- [ ] Conta do usuário: aguardando confirmação de cadastro neste app ou recuperação da senha pelo próprio usuário.
