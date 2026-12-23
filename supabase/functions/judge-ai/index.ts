@@ -1,5 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { chatCompletion } from "../_shared/llm.ts";
 import { getEvolvedPrompt } from "../_shared/prompts.ts";
 import { JUDGE_BASE_PROMPT, AREA_PROMPTS } from "../_shared/judge_prompt.ts";
 import { requestJudgeChat, type JudgeMessage } from "../_shared/judge_transport.ts";
@@ -92,22 +93,63 @@ Deno.serve(async (req) => {
 
     // Mesmo caminho de provedores, modelos e alternativas do Chat Multimodelo.
     // Mantém o prompt jurídico, a especialização, os papéis e os anexos.
-    const upstream = await requestJudgeChat({
-      baseUrl: SUPABASE_URL,
-      authorization: req.headers.get("authorization"),
-      apiKey: req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "",
+    let upstream: Response | null = null;
+    let upstreamError = "";
+    try {
+      upstream = await requestJudgeChat({
+        baseUrl: SUPABASE_URL,
+        authorization: req.headers.get("authorization"),
+        apiKey: req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "",
+        model,
+        system: systemPrompt,
+        messages: finalMessages,
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(150_000)]),
+      });
+    } catch (error) {
+      upstreamError = error instanceof Error ? error.message : String(error);
+    }
+
+    if (upstream?.ok) {
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": upstream.headers.get("content-type") || "text/event-stream",
+          "Cache-Control": "no-cache",
+        },
+      });
+    }
+
+    if (upstream) upstreamError = await upstream.text().catch(() => "");
+    console.warn("[judge-ai] multi-model indisponível; tentando o gateway compartilhado:", upstreamError.slice(0, 300));
+    const fallback = await chatCompletion({
       model,
-      system: systemPrompt,
-      messages: finalMessages,
-      signal: AbortSignal.any([req.signal, AbortSignal.timeout(150_000)]),
+      messages: [{ role: "system", content: systemPrompt }, ...finalMessages],
+      timeoutMs: 150_000,
+      maxTokens: 8192,
     });
-    return new Response(upstream.body, {
-      status: upstream.status,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": upstream.headers.get("content-type") || "text/event-stream",
-        "Cache-Control": "no-cache",
-      },
+    const fallbackText = fallback.ok
+      ? fallback.data?.choices?.[0]?.message?.content
+      : "";
+    if (typeof fallbackText === "string" && fallbackText.trim()) {
+      return new Response(JSON.stringify({
+        response: fallbackText,
+        provider: fallback.provider,
+        model: fallback.model,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const detail = fallback.ok
+      ? "O provedor retornou uma resposta vazia."
+      : fallback.error || upstreamError || "Nenhum provedor de IA está disponível.";
+    return new Response(JSON.stringify({
+      error: "O Juiz Virtual não conseguiu acessar um provedor de IA em nuvem.",
+      details: detail,
+    }), {
+      status: fallback.ok ? 502 : fallback.status || 503,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {

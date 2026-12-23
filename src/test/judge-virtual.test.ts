@@ -77,11 +77,11 @@ describe("Juiz Virtual no mesmo caminho do Chat Multimodelo", () => {
 // Exercita o handler real; apenas a consulta de prompts é substituída no ambiente de teste.
 describe("Resposta completa do handler judge-ai", () => {
   afterEach(() => vi.unstubAllGlobals());
-  async function loadHandler() {
+  async function loadHandler(envOverrides: Record<string, string> = {}) {
     vi.resetModules();
     let handler: ((request: Request) => Promise<Response>) | undefined;
     vi.stubGlobal("Deno", {
-      env: { get: (key: string) => key === "SUPABASE_URL" ? "https://example.invalid" : undefined },
+      env: { get: (key: string) => key === "SUPABASE_URL" ? "https://example.invalid" : envOverrides[key] },
       serve: (fn: (request: Request) => Promise<Response>) => { handler = fn; },
     });
     await import("../../supabase/functions/judge-ai/index");
@@ -115,8 +115,32 @@ describe("Resposta completa do handler judge-ai", () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response('{"error":"Modelo indisponível"}', { status: 503, headers: { "Content-Type": "application/json" } })));
     const handler = await loadHandler();
     const response = await handler(new Request("https://example.invalid/functions/v1/judge-ai", { method: "POST", body: JSON.stringify({ messages, model: "claude-fcc" }) }));
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "Modelo indisponível" });
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(await response.json()).toMatchObject({ error: "O Juiz Virtual não conseguiu acessar um provedor de IA em nuvem." });
+  });
+  it("usa o fallback de nuvem compartilhado quando o endpoint multimodelo retorna 503", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{"error":"Todos os provedores falharam"}', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: "Parecer jurídico pelo gateway em nuvem." } }] }), { headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetcher);
+    const handler = await loadHandler({ LOVABLE_API_KEY: "test-lovable-key" });
+    const response = await handler(new Request("https://example.invalid/functions/v1/judge-ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-session", apikey: "test-public-key" },
+      body: JSON.stringify({ messages, model: "big-pickle", area: "trabalhista" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      response: "Parecer jurídico pelo gateway em nuvem.",
+      provider: "lovable",
+    });
+    const gatewayCall = fetcher.mock.calls[1];
+    if (!gatewayCall) throw new Error("O fallback do gateway não foi chamado.");
+    expect(gatewayCall[0]).toBe("https://ai.gateway.lovable.dev/v1/chat/completions");
+    const payload = JSON.parse(String(gatewayCall[1]?.body));
+    expect(payload.model).toBe("google/gemini-2.5-flash");
+    expect(payload.messages[0].content).toContain("MISSÃO");
+    expect(payload.messages.at(-1)).toEqual(messages.at(-1));
   });
 });
 
