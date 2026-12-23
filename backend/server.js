@@ -1,4 +1,5 @@
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary } from "./whatsapp-response.js";
+import { isAllowedOrigin } from "./cors-policy.js";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
   getSystemPrompt,
@@ -397,33 +398,17 @@ const OFFICIAL_GREETING = "Olá! Sou a secretária da Dra. Kênia Garcia. Como p
 const logger = pino({ level: "warn" });
 
 const app = express();
-const ALLOWED_ORIGINS = [
-  "https://deusfiel.onrender.com",
-  "https://deusfieloficial.onrender.com",
-  "https://deusfielbak.onrender.com",
-  "http://localhost:5173",
-  "http://localhost:8080",
-  "http://localhost:3000",
-];
-app.use(cors({
+const corsOptions = {
   origin: (origin, callback) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+    if (isAllowedOrigin(origin, process.env.CORS_ORIGIN)) return callback(null, true);
     callback(new Error(`CORS: Origin ${origin} not allowed`));
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "x-internal-token", "x-instance"],
-}));
-// Garante que OPTIONS (preflight) seja respondido em todas as rotas
-app.options(/.*/, cors({
-  origin: (origin, callback) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
-    callback(new Error(`CORS: Origin ${origin} not allowed`));
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-internal-token", "x-instance"],
-}));
+};
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 
 // ===== AUTH ENDPOINTS (para fallback do AuthContext) =====

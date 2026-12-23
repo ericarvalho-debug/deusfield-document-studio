@@ -52,6 +52,8 @@ services:
       # Não liga um segundo WhatsApp aqui (evita conflito de sessão com a Railway)
       - key: RENDER_DISABLE_BAILEYS_SPAWN
         value: "true"
+      - key: CORS_ORIGIN
+        value: https://deusfield-document-studio.lovable.app,https://preview--deusfield-document-studio.lovable.app
       # Endereço público do serviço Baileys na Railway
       - key: BAILEYS_URL
         sync: false
