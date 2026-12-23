@@ -53,7 +53,7 @@ services:
       - key: RENDER_DISABLE_BAILEYS_SPAWN
         value: "true"
       - key: CORS_ORIGIN
-        value: https://deusfield-document-studio.lovable.app,https://preview--deusfield-document-studio.lovable.app,https://07811a51-15a9-48ee-b06e-9192a06a97cb.lovableproject.com
+        value: https://deusfield-document-studio.lovable.app,https://preview--deusfield-document-studio.lovable.app,https://preview--deusfiel-document-studio.lovable.app,https://07811a51-15a9-48ee-b06e-9192a06a97cb.lovableproject.com
       # Endereço público do serviço Baileys na Railway
       - key: BAILEYS_URL
         sync: false

@@ -5,6 +5,7 @@ import { isAllowedOrigin } from "../cors-policy.js";
 test("allows the published Lovable preview origin for dashboard API calls", () => {
   assert.equal(isAllowedOrigin("https://deusfield-document-studio.lovable.app"), true);
   assert.equal(isAllowedOrigin("https://preview--deusfield-document-studio.lovable.app"), true);
+  assert.equal(isAllowedOrigin("https://preview--deusfiel-document-studio.lovable.app"), true);
   assert.equal(isAllowedOrigin("https://07811a51-15a9-48ee-b06e-9192a06a97cb.lovableproject.com"), true);
 });
 
