@@ -514,7 +514,8 @@ Deno.serve(async (req) => {
       if (error || !data.user) return new Response(JSON.stringify({ error: "Entre no painel para usar o modelo da nuvem." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const parsed = z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(16000) })).min(1).max(30), system: z.string().max(20000).optional() }).safeParse({ messages, system });
       if (!parsed.success) return new Response(JSON.stringify({ error: "Mensagens inválidas." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      const reply = await cloudText(parsed.data.messages, parsed.data.system || "Responda em português brasileiro. Analise o histórico, confira seu raciocínio e forneça uma resposta clara. Não invente fatos ou fontes.");
+      const validatedMessages = parsed.data.messages.map(message => ({ role: message.role!, content: message.content! }));
+      const reply = await cloudText(validatedMessages, parsed.data.system || "Responda em português brasileiro. Analise o histórico, confira seu raciocínio e forneça uma resposta clara. Não invente fatos ou fontes.");
       return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: reply } }], model: SECRETARY_MODEL }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (typeof model !== "string" || !model.trim()) {

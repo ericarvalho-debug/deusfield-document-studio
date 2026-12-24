@@ -14,10 +14,10 @@ export function buildSecretaryInput(history: SecretaryTurn[], message: string): 
     { role: "user", content: message.trim() }];
 }
 
-export async function collectFinalText(events: AsyncIterable<{ type: string; delta?: string }>): Promise<string> {
+export async function collectFinalText(events: AsyncIterable<{ type: string; delta?: unknown }>): Promise<string> {
   let text = "", complete = false;
   for await (const event of events) {
-    if (event.type === "response.output_text.delta") text += event.delta || "";
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") text += event.delta;
     if (event.type === "response.refusal.delta") throw new Error("A IA não pode atender este pedido.");
     if (["response.failed", "response.incomplete", "error"].includes(event.type)) throw new Error("A IA não concluiu a resposta.");
     if (event.type === "response.completed") complete = true;
