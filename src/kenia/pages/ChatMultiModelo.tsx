@@ -325,7 +325,7 @@ export default function ChatMultiModelo() {
           system,
           model: modelId,
         }),
-        signal: AbortSignal.any([abortRef.current.signal, AbortSignal.timeout(150_000)]),
+        signal: modelId === "openai/gpt-6.1-sol" ? abortRef.current.signal : AbortSignal.any([abortRef.current.signal, AbortSignal.timeout(150_000)]),
       });
       if (!res.ok) {
         let msg = `Multi-modelo HTTP ${res.status}`;
@@ -345,7 +345,7 @@ export default function ChatMultiModelo() {
       }
       return await readSse(res, appendAssistantChunk);
     } catch (e) {
-      if (userAborted()) throw e;
+      if (userAborted() || modelId === "openai/gpt-6.1-sol") throw e;
       console.warn("[ChatMultiModelo] multi-modelo falhou, usando chat-ai:", (e as Error)?.message);
       dropStreamingAssistant();
       toast.warning("Modelo indisponível — usando o gateway como alternativa.");

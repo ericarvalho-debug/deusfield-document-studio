@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         response: fallbackText,
         provider: fallback.provider,
-        model: fallback.model,
+        model: "model" in fallback ? fallback.model : model,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

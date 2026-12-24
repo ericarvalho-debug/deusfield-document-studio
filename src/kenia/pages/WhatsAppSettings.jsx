@@ -1139,6 +1139,12 @@ export default function WhatsAppSettings() {
               <h4 className="font-semibold">Testar raciocínio da secretária</h4>
               <p className="text-xs text-nude-500">Faça perguntas gerais ou jurídicas e continue a conversa. Este teste usa IA da nuvem, consome créditos e não envia mensagens ao WhatsApp.</p>
               <p className="text-xs text-nude-500">O atendimento real no Railway depende do token interno salvo na nuvem e de BACKEND_WEBHOOK apontado para whatsapp-secretary. O interruptor acima controla o atendimento antigo; este novo atendimento só começa após essa ligação.</p>
+              <Button variant="outline" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(`${supabase.supabaseUrl}/functions/v1/whatsapp-secretary`);
+                  toast.success("Endereço copiado. Cole em BACKEND_WEBHOOK nas variáveis do Railway.");
+                } catch { toast.error("Não foi possível copiar o endereço de atendimento."); }
+              }}>Copiar endereço para o Railway</Button>
               {secretaryHistory.map((turn, index) => <div key={index} className="text-sm whitespace-pre-wrap"><strong>{turn.role === "user" ? "Você" : "Secretária"}:</strong> {turn.content}</div>)}
               <Label htmlFor="secretary-question">Pergunta para a secretária</Label>
               <Textarea id="secretary-question" value={secretaryQuestion} onChange={event => setSecretaryQuestion(event.target.value)} disabled={secretaryBusy} maxLength={16000} />
