@@ -10,6 +10,15 @@ import { readChatSse } from "../lib/chat-stream";
 
 // Modelos oferecidos: Provedores cloud gratuitos (funcionam com PC desligado) + locais
 const MODELS = [
+  {
+    id: "openai/gpt-6.1-sol",
+    label: "NUVEM · RACIOCÍNIO",
+    provider: "lovable",
+    model: "openai/gpt-6.1-sol",
+    icon: Brain,
+    color: "from-amber-500 to-orange-600",
+    cloud: true,
+  },
   // --- GRATUITOS CLOUD (funcionam 24/7 sem seu PC) ---
   {
     id: "groq/llama-3.1-70b-versatile",

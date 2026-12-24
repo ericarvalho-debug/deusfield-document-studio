@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import { supabase } from "@/integrations/supabase/client";
 import { api, BACKEND_URL, HAS_BACKEND } from "@/kenia/lib/api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
@@ -22,6 +23,25 @@ export default function WhatsAppSettings() {
   const [cfg, setCfg] = useState(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [secretaryQuestion, setSecretaryQuestion] = useState("");
+  const [secretaryHistory, setSecretaryHistory] = useState([]);
+  const [secretaryBusy, setSecretaryBusy] = useState(false);
+  const [secretaryError, setSecretaryError] = useState("");
+  const testSecretary = async () => {
+    if (!secretaryQuestion.trim() || secretaryBusy) return;
+    const message = secretaryQuestion.trim();
+    setSecretaryBusy(true);
+    setSecretaryError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("whatsapp-secretary", {
+        body: { action: "preview", message, history: secretaryHistory.slice(-20) },
+      });
+      if (error || !data?.reply) throw new Error(data?.error || "Não foi possível testar a secretária. Verifique seu acesso e os créditos de IA.");
+      setSecretaryHistory(previous => [...previous, { role: "user", content: message }, { role: "assistant", content: data.reply }]);
+      setSecretaryQuestion("");
+    } catch (error) { setSecretaryError(error.message); }
+    finally { setSecretaryBusy(false); }
+  };
   const [testResult, setTestResult] = useState(null);
   const [qrImg, setQrImg] = useState(null);
   const [loadingQr, setLoadingQr] = useState(false);
@@ -1102,7 +1122,7 @@ export default function WhatsAppSettings() {
                 )}
               </div>
               <p className="text-sm text-nude-500 mt-1">
-                Responde automaticamente as mensagens recebidas usando GPT-4o Mini (Modelo de Crédito).
+                Secretária com raciocínio contextual e respostas gerais pelo mesmo modelo da opção NUVEM · RACIOCÍNIO do chat multimodelo.
               </p>
               <p className="text-xs text-nude-400 mt-1">
                 Para ativar: clique no switch ao lado → o botão fica laranja → clique em <strong>Salvar</strong> no topo.
@@ -1115,6 +1135,16 @@ export default function WhatsAppSettings() {
             />
           </div>
           <div>
+            <div className="mb-5 space-y-3 rounded-md border border-nude-200 p-4" data-testid="secretary-cloud-test">
+              <h4 className="font-semibold">Testar raciocínio da secretária</h4>
+              <p className="text-xs text-nude-500">Faça perguntas gerais ou jurídicas e continue a conversa. Este teste usa IA da nuvem, consome créditos e não envia mensagens ao WhatsApp.</p>
+              <p className="text-xs text-nude-500">O atendimento real no Railway depende do token interno salvo na nuvem e de BACKEND_WEBHOOK apontado para whatsapp-secretary. O interruptor acima controla o atendimento antigo; este novo atendimento só começa após essa ligação.</p>
+              {secretaryHistory.map((turn, index) => <div key={index} className="text-sm whitespace-pre-wrap"><strong>{turn.role === "user" ? "Você" : "Secretária"}:</strong> {turn.content}</div>)}
+              <Label htmlFor="secretary-question">Pergunta para a secretária</Label>
+              <Textarea id="secretary-question" value={secretaryQuestion} onChange={event => setSecretaryQuestion(event.target.value)} disabled={secretaryBusy} maxLength={16000} />
+              {secretaryError && <p role="alert" className="text-sm text-rose-700">{secretaryError}</p>}
+              <Button onClick={testSecretary} disabled={secretaryBusy || !secretaryQuestion.trim()}>{secretaryBusy ? "Secretária analisando..." : "Testar resposta na nuvem"}</Button>
+            </div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-1.5">
               <Label>Prompt do robô (personalidade/instruções)</Label>
               <Button

@@ -14,7 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      whatsapp_secretary_turns: {
+        Row: {
+          created_at: string
+          id: string
+          jid: string
+          message_id: string
+          reply: string | null
+          status: string
+          user_text: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          jid: string
+          message_id: string
+          reply?: string | null
+          status?: string
+          user_text: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          jid?: string
+          message_id?: string
+          reply?: string | null
+          status?: string
+          user_text?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

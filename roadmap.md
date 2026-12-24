@@ -1,5 +1,12 @@
 # Trabalho atual
 
+## Secretária do WhatsApp — Railway e nuvem
+
+- [ ] Integrar raciocínio lógico e perguntas gerais ao modelo da nuvem usado também pelo chat multimodelo.
+- [ ] Preservar histórico e evitar respostas duplicadas no atendimento pelo Baileys.
+- [ ] Testar raciocínio, perguntas gerais e interface de teste da secretária.
+- [ ] Conectar Railway: aguardando token interno e alteração de BACKEND_WEBHOOK no serviço externo.
+
 - [ ] Importar o sistema DeusFiel preservando as configurações da nuvem.
 - [ ] Corrigir a geração de documentos, o editor e os downloads.
 - [ ] Adicionar e executar testes de regressão do construtor de documentos.

@@ -1,4 +1,8 @@
 import { convertGeminiStream } from "./stream.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { z } from "npm:zod@3.25.76";
+import { cloudText } from "../_shared/cloud-text.ts";
+import { SECRETARY_MODEL } from "../_shared/secretary-policy.ts";
 import { convertMessagesForProvider, convertMessagesForGemini } from "../_shared/judge_transport.ts";
 // Multi-model chat: Provedores diretos (cloud, grátis) → OpenRouter → Claude FCC.
 // Emergent removido como primário (requer $5+ lifetime spend para API externa).
@@ -503,6 +507,16 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
     const { messages, model, system, cloudOnly = false } = await req.json();
+    if (model === SECRETARY_MODEL) {
+      const authorization = req.headers.get("Authorization") || "";
+      const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authorization } } });
+      const { data, error } = await client.auth.getUser(authorization.replace(/^Bearer\s+/i, ""));
+      if (error || !data.user) return new Response(JSON.stringify({ error: "Entre no painel para usar o modelo da nuvem." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const parsed = z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(16000) })).min(1).max(30), system: z.string().max(20000).optional() }).safeParse({ messages, system });
+      if (!parsed.success) return new Response(JSON.stringify({ error: "Mensagens inválidas." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const reply = await cloudText(parsed.data.messages, parsed.data.system || "Responda em português brasileiro. Analise o histórico, confira seu raciocínio e forneça uma resposta clara. Não invente fatos ou fontes.");
+      return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: reply } }], model: SECRETARY_MODEL }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     if (typeof model !== "string" || !model.trim()) {
       return new Response(JSON.stringify({ error: "model obrigatório" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
