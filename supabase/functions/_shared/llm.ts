@@ -507,8 +507,8 @@ function messagesToGeminiContents(messages: ChatMessage[]) {
 async function chatGemini(opts: ChatOptions) {
   if (!GEMINI_KEY) return { ok: false as const, status: 0, error: "GEMINI_API_KEY ausente" };
   const { system, contents } = messagesToGeminiContents(opts.messages);
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
+  // Cada modelo tem cota própria: se um estiver no limite ou sobrecarregado, tenta o outro.
+  const models = [Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite", "gemini-flash-latest"];
   const body: any = { contents };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   if (opts.response_format?.type === "json_object") {
@@ -520,24 +520,42 @@ async function chatGemini(opts: ChatOptions) {
   if (typeof opts.maxTokens === "number") {
     body.generationConfig = { ...(body.generationConfig || {}), maxOutputTokens: opts.maxTokens };
   }
-  try {
-    const resp = await fetchWithTimeout(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }, opts.timeoutMs || 300000);
-    if (!resp.ok) return { ok: false as const, status: resp.status, error: await resp.text() };
-    const data = await resp.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
-    // Wrap into OpenAI-compatible shape so callers can read choices[0].message.content
-    return {
-      ok: true as const,
-      provider: "gemini",
-      model,
-      data: { choices: [{ message: { role: "assistant", content: text } }] },
-    };
-  } catch (error) {
-    return { ok: false as const, status: 0, error: String(error instanceof Error ? error.message : error) };
+  const deadline = Date.now() + Number(Deno.env.get("GEMINI_RETRY_BUDGET_MS") || 45000);
+  let failure = { ok: false as const, status: 0, error: "Gemini indisponível" };
+  for (let attempt = 0; ; attempt++) {
+    let wait = 5000 * 2 ** attempt;
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
+      try {
+        const resp = await fetchWithTimeout(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }, opts.timeoutMs || 300000);
+        if (!resp.ok) {
+          const error = await resp.text();
+          // Mantém o erro de limite/sobrecarga mesmo que o modelo reserva não exista.
+          if (resp.status !== 404 || !failure.status) failure = { ok: false as const, status: resp.status, error };
+          if (![404, 429, 500, 503].includes(resp.status)) return failure;
+          const asked = /"retryDelay":\s*"(\d+)/.exec(error)?.[1];
+          if (asked) wait = Math.max(wait, Number(asked) * 1000);
+          continue;
+        }
+        const data = await resp.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+        // Wrap into OpenAI-compatible shape so callers can read choices[0].message.content
+        return {
+          ok: true as const,
+          provider: "gemini",
+          model,
+          data: { choices: [{ message: { role: "assistant", content: text } }] },
+        };
+      } catch (error) {
+        return { ok: false as const, status: 0, error: String(error instanceof Error ? error.message : error) };
+      }
+    }
+    if (failure.status === 404 || Date.now() + wait > deadline) return failure;
+    await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
 
@@ -892,7 +910,7 @@ export async function chatCompletion(opts: ChatOptions) {
       }
     } else if (opts.preferProvider === "lovable" && LOVABLE_KEY) {
       const r = await chatLovable(opts); if (r.ok) return r;
-    } else if (opts.preferProvider === "gemini" && GEMINI_KEY) {
+    } else if (opts.preferProvider === "gemini" && GEMINI_KEY && Deno.env.get("GEMINI_FIRST") !== "true") {
       const r = await chatGemini(opts); if (r.ok) return r;
     } else if (opts.preferProvider === "ollama" && OLLAMA_URL) {
       const r = await chatOllama(opts); if (r.ok) return r;

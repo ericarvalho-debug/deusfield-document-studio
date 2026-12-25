@@ -20,3 +20,9 @@ export async function invokeTraining({ body }) {
     return { data: null, error };
   }
 }
+
+/** Para requestJudgeAction: envia o mesmo corpo ao backend, que tem a chave de IA. */
+export const judgeFetcher = (_url, init) => {
+  const { apikey, ...headers } = init.headers; // o CORS do backend não aceita o cabeçalho apikey
+  return fetch(`${TRAINING_URL}/api/training-ai/chat`, { ...init, headers });
+};

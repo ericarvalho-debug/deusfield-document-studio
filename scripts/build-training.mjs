@@ -7,7 +7,7 @@ const env = Object.fromEntries(readFileSync(".env", "utf8").split("\n").filter((
   .map((l) => { const i = l.indexOf("="); return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^["']|["']$/g, "")]; }));
 
 await build({
-  stdin: { contents: 'import "../supabase/functions/training-ai/index.ts"; export { handler, cloud } from "./training-deno-shim.mjs";', resolveDir: "backend" },
+  stdin: { contents: 'import "../supabase/functions/training-ai/index.ts"; export { handler, cloud } from "./training-deno-shim.mjs"; export { chatCompletion } from "../supabase/functions/_shared/llm.ts";', resolveDir: "backend" },
   outfile: "backend/training-ai.bundle.mjs",
   bundle: true, platform: "node", format: "esm",
   inject: ["backend/training-deno-shim.mjs"],
