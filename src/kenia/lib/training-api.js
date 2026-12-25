@@ -4,19 +4,44 @@ import { supabase } from "@/integrations/supabase/client";
 const TRAINING_URL = import.meta.env.VITE_TRAINING_URL || "https://backend-gygy-production.up.railway.app";
 
 /** Mesmo formato de retorno de supabase.functions.invoke. */
-export async function invokeTraining({ body }) {
+async function invokeBackend(path, body) {
   try {
     const { data: auth } = await supabase.auth.getSession();
-    const response = await fetch(`${TRAINING_URL}/api/training-ai`, {
+    const response = await fetch(`${TRAINING_URL}/api/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.session?.access_token || ""}` },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(150000),
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data) return { data: null, error: new Error(data?.error || `Treinamento indisponível (${response.status})`) };
+    if (!response.ok || !data) return { data: null, error: new Error(data?.error || `Serviço de IA indisponível (${response.status})`) };
     return { data, error: null };
   } catch (error) {
     return { data: null, error };
+  }
+}
+
+/** Para requestJudgeAction: envia o mesmo corpo ao backend, que tem a chave de IA. */
+export const judgeFetcher = (_url, init) => {
+  const { apikey, ...headers } = init.headers; // o CORS do backend não aceita o cabeçalho apikey
+  return fetch(`${TRAINING_URL}/api/training-ai/chat`, { ...init, headers });
+};
+
+export const invokeTraining = ({ body }) => invokeBackend("training-ai", body);
+export const invokeDocumentBuilder = ({ body }) => invokeBackend("document-builder", body);
+
+/** Gera a imagem no backend (a nuvem não tem provedor de imagem). */
+export async function generateCreative(body) {
+  try {
+    const response = await fetch(`${TRAINING_URL}/api/creatives/generate`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(170000),
+    });
+    const data = await response.json();
+    const raw = data.image_b64 || "";
+    if (!raw) return { image: "", error: data.error || "Imagem não gerada" };
+    return { image: `data:image/${raw.startsWith("/9j/") ? "jpeg" : "png"};base64,${raw}` };
+  } catch {
+    return { image: "", error: "Não foi possível falar com o servidor de imagens." };
   }
 }

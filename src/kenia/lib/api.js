@@ -1,3 +1,4 @@
+import { generateCreative } from "./training-api";
 import axios from "axios";
 import { baileysCloudAdapter } from "./baileys-cloud";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,10 +7,11 @@ import { loadChatConfig } from "@/kenia/storage/chatSecretary";
 const readBaileysInstance = () => {
   try { return (localStorage.getItem("kenia:baileys-instance") || "").trim(); } catch { return ""; }
 };
-const DEFAULT_BACKEND = "https://backend-gygy.onrender.com";
+const DEFAULT_BACKEND = "https://backend-gygy-production.up.railway.app";
 // Serviços antigos que foram removidos do Render. Se a URL salva no navegador
 // ou a env de build apontar para eles, caímos no backend atual (evita o 404).
 const DEAD_BACKENDS = new Set([
+  "https://backend-gygy.onrender.com",
   "https://deusfiel-backend.onrender.com",
   "https://deusfiel-baileys.onrender.com",
   "https://deusfiel.onrender.com",
@@ -756,13 +758,6 @@ const persistEditedCreativeImage = async ({ image, prompt, storagePath, generate
   }
 };
 
-const buildLocalCreativeImage = (title = "Criativo jurídico", topic = "") => {
-  const safeTitle = String(title || "Criativo jurídico").replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
-  const safeTopic = String(topic || "Conteúdo profissional").slice(0, 90).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f0e8"/><stop offset="1" stop-color="#d7b46a"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#bg)"/><rect x="78" y="78" width="868" height="868" rx="28" fill="rgba(255,255,255,.62)" stroke="rgba(80,55,30,.18)"/><text x="512" y="420" text-anchor="middle" font-family="Georgia, serif" font-size="58" font-weight="700" fill="#2f261f">${safeTitle}</text><text x="512" y="498" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" fill="#6f5a45">${safeTopic}</text><path d="M372 610h280" stroke="#9b7628" stroke-width="8" stroke-linecap="round"/><text x="512" y="706" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" fill="#4c3f35">Kênia Garcia Advocacia</text></svg>`;
-  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-};
-
 const buildJitsiLink = (seed) => {
   const safe = String(seed || `kenia-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
     .replace(/[^a-zA-Z0-9-]/g, "-")
@@ -1192,32 +1187,10 @@ const staticPost = (url, body = {}) => {
   if (path === "/creatives/generate") {
     return (async () => {
       const topic = body.topic || body.title || body.prompt || "post jurídico";
-      let b64 = "";
-      let genError = null;
-      try {
-        const { data, error } = await supabase.functions.invoke("generate-cover-image", {
-          timeout: 120000,
-          body: {
-            prompt: topic,
-            title: body.title || "",
-            subtitle: body.subtitle || "",
-            network: body.network || "",
-            format: body.format || "",
-            tone: body.tone || "",
-            case_type: body.case_type || "",
-            reference_image_base64: body.reference_image_base64 || null,
-            logo_base64: body.logo_base64 || null,
-            provider: body.provider || "auto",
-          },
-        });
-
-        if (error) throw error;
-        b64 = data?.image_data_url || data?.b64_json || "";
-        if (!b64 && data?.error) genError = data.error;
-      } catch (e) {
-        genError = e?.message || String(e);
-      }
-      if (!b64) b64 = buildLocalCreativeImage(body.title || topic, topic);
+      const { image: b64, error: genError } = await generateCreative({
+        title: body.title || "", topic, network: body.network || "", format: body.format || "",
+      });
+      if (!b64) return response({ ...body, image_b64: "", error: genError }, 200);
       const storedImage = await compactImageForStorage(b64);
       // Persiste a imagem gerada no bucket creative-assets + tabela generated_images
       let storagePath = null;
@@ -1253,7 +1226,6 @@ const staticPost = (url, body = {}) => {
         caption: (body.caption && String(body.caption).trim()) || `Post sugerido: ${topic}.\n\nExplique o direito com clareza, convide o cliente a separar documentos e finalize com chamada para atendimento.`,
         image_b64: storedImage,
         storage_path: storagePath,
-        ...(genError ? { error: genError } : {}),
       };
       const items = read("creatives", seedCreatives);
       items.unshift(item);

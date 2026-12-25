@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, Component } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeTraining } from "@/kenia/lib/training-api";
+import { invokeTraining, judgeFetcher } from "@/kenia/lib/training-api";
 import { API, HAS_BACKEND } from "@/kenia/lib/api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
@@ -1307,7 +1307,7 @@ function LegalTraining() {
         authorization: `Bearer ${data.session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         model: session.model || "big-pickle", area: session.area || area,
         action, messages: session.messages, index,
-      });
+      }, judgeFetcher);
       if (prompt) { setImprovedJudgePromptData(result); setShowImprovedJudgePrompt(true); }
       else if (action === "auto_correct") {
         setCurrentSession((prev) => {

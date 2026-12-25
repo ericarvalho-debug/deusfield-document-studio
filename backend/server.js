@@ -1,6 +1,9 @@
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerTrainingRoute } from "./training-route.mjs";
+import { chatCompletion } from "./training-ai.bundle.mjs";
+import { createWaStore } from "./wa-store.mjs";
+import { registerDocumentRoute } from "./document-route.mjs";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
   getSystemPrompt,
@@ -553,6 +556,7 @@ let lastQrEnsureAt = 0;
 // ---- Armazenamento em memória de contatos e mensagens ----
 const contactsStore = new Map(); // jid -> contato
 const messagesStore = new Map(); // jid -> Array<mensagens>
+const waStore = createWaStore(contactsStore, messagesStore);
 const processedAutoReplyMessageIds = new Set();
 const debugInstructions = [];
 const legalDeadlines = [
@@ -654,6 +658,7 @@ const upsertContact = (jid, patch = {}) => {
   };
   const next = { ...prev, ...patch };
   contactsStore.set(jid, next);
+  waStore.save();
   dbUpsertContact(next);
   return next;
 };
@@ -663,6 +668,7 @@ const appendMessage = (jid, msg) => {
   const list = messagesStore.get(jid) || [];
   list.push(msg);
   messagesStore.set(jid, list);
+  waStore.save();
   dbInsertMessage(jid, msg, contactsStore.get(jid));
 };
 
@@ -2428,7 +2434,7 @@ async function callAI(messagesPayload, options = {}) {
 // PIPELINE DE IMAGENS: Interpretador → Gerador → Avaliador → Melhorador
 // ──────────────────────────────────────────────────────────────────
 
-const MASTER_STYLE_PROMPT = `Ultra realistic photo, full body shot, professional photography, 50mm lens, natural lighting, cinematic light, shallow depth of field, highly detailed, 8k resolution, real human anatomy, no distortions, no blur, no artifacts, Rembrandt dramatic lighting, dark luxury palette with gold accents, Brazilian law office aesthetic`;
+const MASTER_STYLE_PROMPT = `Ultra realistic photo, professional photography, 50mm lens, natural lighting, cinematic light, shallow depth of field, highly detailed, 8k resolution, real human anatomy, no text, no letters, no distortions, no blur, no artifacts, Rembrandt dramatic lighting, dark luxury palette with gold accents, Brazilian law office aesthetic`;
 
 async function llmCall(messages, maxTokens = 300) {
   if (!OPENROUTER_API_KEY) return null;
@@ -2455,10 +2461,15 @@ async function llmCall(messages, maxTokens = 300) {
 
 // 1. Interpretador Inteligente: linguagem humana → prompt técnico
 async function interpretImagePrompt(userInput) {
-  const interpreted = await llmCall([
+  const messages = [
     { role: "system", content: `Você é um tradutor de prompts de imagem. Receba uma descrição em linguagem humana e retorne APENAS um prompt técnico em inglês para geração de imagem, focado em: objeto real, contexto, estilo, iluminação. NÃO inclua explicações. NÃO inclua "Ultra realistic..." — apenas a descrição do tema. Exemplo: "viuvinha da amazônia" → "Amazonian antshrike bird, small passerine, black and white plumage, natural rainforest habitat, realistic behavior, detailed feathers"` },
     { role: "user", content: userInput },
-  ], 200);
+  ];
+  // Gemini primeiro (tem chave e cota); OpenRouter gratuito como reserva.
+  const gemini = process.env.GEMINI_API_KEY
+    ? await chatCompletion({ messages, maxTokens: 200, temperature: 0.3 }).catch(() => null)
+    : null;
+  const interpreted = (gemini?.ok && gemini.data.choices[0].message.content.trim()) || await llmCall(messages, 200);
   return interpreted || userInput;
 }
 
@@ -2470,7 +2481,7 @@ async function generateBaseImage(prompt, preferredProvider) {
     try {
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), 45000);
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Date.now()}`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
       console.log("[Pollinations Image] Requesting:", url);
       const resp = await fetch(url, {
         signal: controller.signal, redirect: "follow",
@@ -2527,8 +2538,10 @@ async function generateBaseImage(prompt, preferredProvider) {
         const inline = (data?.candidates?.[0]?.content?.parts || []).find(p => p?.inlineData?.data || p?.inline_data?.data);
         const b64 = inline?.inlineData?.data || inline?.inline_data?.data;
         if (b64) return { ok: true, b64, provider: "gemini" };
+      } else {
+        console.warn("[Gemini Image]", resp.status, (await resp.text().catch(() => "")).slice(0, 200));
       }
-    } catch {}
+    } catch (e) { console.warn("[Gemini Image]", e?.message); }
   }
 
   // Emergent
@@ -2550,21 +2563,34 @@ async function generateBaseImage(prompt, preferredProvider) {
     } catch {}
   }
 
-  // Pollinations (gratuito, sem key)
-  try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 45000);
-    const resp = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Date.now()}`, {
-      signal: controller.signal, redirect: "follow",
-    });
-    clearTimeout(t);
-    if (resp.ok) {
-      const buf = await resp.arrayBuffer();
-      if (buf.byteLength > 5000) return { ok: true, b64: Buffer.from(buf).toString("base64"), provider: "pollinations" };
-    }
-  } catch {}
+  // Pollinations (gratuito, sem key): 1 imagem a cada 45 s por rede, então espera e repete.
+  return pollinationsImage(fullPrompt);
+}
 
-  return { ok: false };
+async function pollinationsImage(fullPrompt, deadline = Date.now() + 100000) {
+  let error = "O serviço gratuito de imagens não respondeu.";
+  while (Date.now() < deadline) {
+    let wait = 5000;
+    try {
+      const resp = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`, {
+        signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())), redirect: "follow",
+      });
+      if (resp.ok) {
+        const buf = await resp.arrayBuffer();
+        if (buf.byteLength > 5000) return { ok: true, b64: Buffer.from(buf).toString("base64"), provider: "pollinations" };
+      } else {
+        const text = await resp.text().catch(() => "");
+        console.warn("[Pollinations Image]", resp.status, text.slice(0, 200));
+        if (resp.status === 402 || resp.status === 429) {
+          error = "Limite gratuito de imagens atingido. Aguarde um minuto e tente de novo.";
+          wait = (Number(/Retry after (\d+)/.exec(text)?.[1]) || 45) * 1000 + 1000;
+        }
+      }
+    } catch (e) { console.warn("[Pollinations Image]", e?.message); }
+    if (Date.now() + wait >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  return { ok: false, error };
 }
 
 // 3. Avaliador de Qualidade: IA analisa a imagem e retorna score + problemas
@@ -2599,14 +2625,14 @@ async function generateCreativeImage(userInput, preferredProvider) {
 
   // Passo 2: Gerar imagem (tentativa 1)
   let result = await generateBaseImage(interpreted, preferredProvider);
-  if (!result.ok) return { ok: true, b64_json: getSVGFallback(userInput), fallback: true, provider: "svg" };
+  if (!result.ok) return { ok: false, error: result.error || "Imagem não gerada" };
 
   // Passo 3: Avaliar qualidade
   const eval_ = await evaluateImageQuality(result.b64, interpreted);
   console.log(`[Pipeline] Avaliação: ${eval_.score}/10 | Problemas: ${eval_.problems?.join(", ") || "nenhum"}`);
 
   // Passo 4: Se score < 8, melhorar e regenerar (máx 1 retry)
-  if (eval_.score < 8 && eval_.problems?.length > 0) {
+  if (eval_.score < 8 && eval_.problems?.length > 0 && result.provider !== "pollinations") {
     console.log(`[Pipeline] Score baixo, melhorando prompt...`);
     const enhanced = await enhanceImagePrompt(interpreted, eval_.problems);
     console.log(`[Pipeline] Prompt melhorado: "${enhanced}"`);
@@ -2619,10 +2645,6 @@ async function generateCreativeImage(userInput, preferredProvider) {
 
   console.log(`[Pipeline] Concluído via ${result.provider}`);
   return { ok: true, b64_json: result.b64, provider: result.provider };
-}
-
-function getSVGFallback(topic) {
-  return btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#0a0e1a"/><stop offset="50%" stop-color="#1a1f3a"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><radialGradient id="glow" cx="50%" cy="40%" r="50%"><stop offset="0%" stop-color="rgba(212,175,55,0.15)"/><stop offset="100%" stop-color="rgba(0,0,0,0)"/></radialGradient><linearGradient id="gold" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#d4af37"/><stop offset="100%" stop-color="#b8960c"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/><circle cx="512" cy="380" r="120" fill="none" stroke="url(#gold)" stroke-width="2" opacity="0.3"/><path d="M452 380 L512 320 L572 380 L512 440 Z" fill="none" stroke="url(#gold)" stroke-width="1.5" opacity="0.25"/><rect x="362" y="540" width="300" height="6" rx="3" fill="url(#gold)" opacity="0.2"/><rect x="412" y="570" width="200" height="4" rx="2" fill="url(#gold)" opacity="0.12"/></svg>`)));
 }
 
 const autoReplyDebug = { last: null, history: [] };
@@ -4661,6 +4683,7 @@ app.post("/api/chat/message", async (req, res) => {
 
 registerAiBuilderRoutes(app);
 registerTrainingRoute(app);
+registerDocumentRoute(app);
 
 // ---- Webhook do Baileys Sidecar (recebe mensagens do WhatsApp) ----
 app.post("/api/whatsapp/webhook/baileys", async (req, res) => {
