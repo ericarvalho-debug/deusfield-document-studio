@@ -1,4 +1,4 @@
-import { generateCreative } from "./training-api";
+import { generateCreative, sessionHeaders } from "./training-api";
 import axios from "axios";
 import { baileysCloudAdapter } from "./baileys-cloud";
 import { supabase } from "@/integrations/supabase/client";
@@ -1442,9 +1442,11 @@ const staticDelete = (url) => {
 
 const liveApi = axios.create({ baseURL: API });
 
-liveApi.interceptors.request.use((cfg) => {
+liveApi.interceptors.request.use(async (cfg) => {
   const token = localStorage.getItem("lf_token");
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
+  // Enviar pelo WhatsApp exige o login do painel.
+  if (String(cfg.url || "") === "/whatsapp/send") Object.assign(cfg.headers, await sessionHeaders());
   // Injeta ?instance=<nome> nas rotas Baileys para suportar múltiplos números.
   const url = String(cfg.url || "");
   if (url.startsWith("/whatsapp/baileys")) {
@@ -1478,7 +1480,6 @@ const cloudFirstPostPaths = new Set([
   "/appointments", "/legal-deadlines", "/legal-deadlines/sync", "/leads", "/public/leads",
   "/finance/transactions",
   "/processes",
-  "/whatsapp/send",
   "/public/consulta",
   "/legislation/refresh",
   "/seed/demo",
@@ -1497,7 +1498,6 @@ const fallbackToStaticPostPaths = new Set([
 // populado leads/contatos/processos/etc.
 const fallbackToStaticGetPaths = new Set([
   "/leads",
-  "/whatsapp/contacts",
   "/whatsapp/config",
   "/whatsapp/logs",
   "/processes",
