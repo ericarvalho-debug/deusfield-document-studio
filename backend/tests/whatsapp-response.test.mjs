@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary } from '../whatsapp-response.js';
+import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from '../whatsapp-response.js';
 import { SECRETARIA_SYSTEM_PROMPT } from '../legal-training.js';
 const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const fakeConsole = { log() {}, warn() {}, error() {} };
@@ -29,6 +29,7 @@ function runtime(overrides = {}) {
   sendBotText: async (jid, reply, meta) => { sent.push({ jid, reply, meta }); return { attempt: 1 }; },
   queueAutoReply: (jid, reply, meta) => sent.push({ jid, reply, meta, queued: true }), ...overrides,
  });
+ vm.runInContext(source.slice(source.indexOf('async function primarySecretary('), source.indexOf('async function callChatAiFunction(')), context);
  vm.runInContext(source.slice(source.indexOf('async function autoReply('), source.indexOf('async function generateJudgeReport(')), context);
  vm.runInContext(source.slice(source.indexOf('async function processBaileysWebhook('), source.indexOf('// ---- Fallback /api/* ----')), context);
  return { context, sent, messages };
@@ -222,4 +223,15 @@ test('lawyer mode keeps its specialist prompt but uses the multimodel provider',
   await context.autoReply(incoming.jid, incoming.text, incoming.name);
   assert.match(request.system, /Orientação jurídica especializada/);
   assert.equal(sent[0].meta.source, 'multimodelo');
+});
+
+test("secretária usa o Gemini com a chave no cabeçalho e o histórico", async () => {
+  let call;
+  const result = await requestGeminiSecretary({ apiKey: "k", system: "s", messages: [{ role: "user", content: "oi" }, { role: "assistant", content: "olá" }, { role: "user", content: "2+2?" }] },
+    async (url, init) => { call = { url, init }; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "4" }] } }] })); });
+  assert.equal(result.reply, "4");
+  assert.ok(!call.url.includes("key="));
+  assert.equal(call.init.headers["x-goog-api-key"], "k");
+  assert.deepEqual(JSON.parse(call.init.body).contents.map(c => c.role), ["user", "model", "user"]);
+  await assert.rejects(requestGeminiSecretary({ apiKey: "k", system: "s", messages: [] }, async () => new Response("", { status: 403 })), /Gemini 403/);
 });

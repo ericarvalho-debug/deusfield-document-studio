@@ -1,4 +1,4 @@
-import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary } from "./whatsapp-response.js";
+import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
@@ -62,6 +62,13 @@ if (supabaseDb && !SUPABASE_SERVICE_ROLE_KEY) {
 }
 
 const authBackup = createAuthBackup(supabaseDb);
+
+// Com GEMINI_API_KEY a secretária responde pelo Gemini; se falhar, seguem os provedores de reserva.
+async function primarySecretary({ system, messages }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey) return requestGeminiSecretary({ apiKey, model: process.env.GEMINI_MODEL || undefined, system, messages });
+  return requestCloudSecretary({ baseUrl: SUPABASE_URL, apiKey: SUPABASE_ANON_KEY, system, messages });
+}
 
 async function callChatAiFunction({ message, history = [], sessionId = null, userId = null, wantAudio = false, returnAnalysis = false, systemPrompt = SECRETARIA_SYSTEM_PROMPT }) {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error("chat-ai indisponível: credenciais do backend ausentes");
@@ -2952,7 +2959,7 @@ async function autoReply(jid, userText, contactName) {
   const messagesPayload = [...history.slice(-20), { role: "user", content: userText }];
   recordAutoReply({ step: "ai_request", jid, providers: ["multi-model-chat", "chat-ai"], model: "big-pickle", mode: isLawyerMode ? "lawyer" : "secretary" });
   result = await secretaryResponse(
-    () => requestCloudSecretary({ baseUrl: SUPABASE_URL, apiKey: SUPABASE_ANON_KEY, system: systemContent, messages: messagesPayload }),
+    () => primarySecretary({ system: systemContent, messages: messagesPayload }),
     () => callChatAiFunction({ message: userText, history: history.slice(-20), sessionId: `whatsapp:${jid}`, userId: jid, wantAudio: false, returnAnalysis: false, systemPrompt: systemContent })
       .then(data => { if (!responseText(data)) throw new Error("chat-ai sem resposta válida"); return data; })
       .catch(() => callAI([{ role: "system", content: systemContent }, ...messagesPayload], { whatsapp: true, userText, isLawyerMode, activePrompt })),
@@ -4722,7 +4729,7 @@ async function processBaileysWebhook({ phone, jid, is_lid, name, text, message_i
     const systemPrompt = SECRETARIA_SYSTEM_PROMPT;
     const messages = [{ role: "system", content: systemPrompt }, ...history.slice(-20), { role: "user", content: text }];
     const result = await secretaryResponse(
-      () => requestCloudSecretary({ baseUrl: SUPABASE_URL, apiKey: SUPABASE_ANON_KEY, system: systemPrompt, messages: messages.filter(m => m.role !== "system") }),
+      () => primarySecretary({ system: systemPrompt, messages: messages.filter(m => m.role !== "system") }),
       () => callChatAiFunction({ message: text, history: history.slice(-20), sessionId: `whatsapp:${normJid}`, userId: normJid, wantAudio: false, returnAnalysis: false, systemPrompt })
         .then(data => { if (!responseText(data)) throw new Error("chat-ai sem resposta válida"); return data; })
         .catch(() => callAI(messages, { whatsapp: true, userText: text })),
