@@ -507,7 +507,7 @@ function messagesToGeminiContents(messages: ChatMessage[]) {
 async function chatGemini(opts: ChatOptions) {
   if (!GEMINI_KEY) return { ok: false as const, status: 0, error: "GEMINI_API_KEY ausente" };
   const { system, contents } = messagesToGeminiContents(opts.messages);
-  const model = "gemini-2.5-flash";
+  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
   const body: any = { contents };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
@@ -867,6 +867,10 @@ async function chatMultiModelProviders(opts: ChatOptions) {
 }
 
 export async function chatCompletion(opts: ChatOptions) {
+  if (GEMINI_KEY && Deno.env.get("GEMINI_FIRST") === "true") {
+    const r = await chatGemini(opts);
+    if (r.ok && r.data.choices[0].message.content) return r;
+  }
   // 1º) Mesmo provedor do chat multimodelo (Groq → OpenRouter).
   {
     const r = await chatMultiModelProviders(opts);
