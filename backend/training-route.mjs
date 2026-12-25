@@ -1,7 +1,7 @@
 import { handler, cloud, chatCompletion } from "./training-ai.bundle.mjs";
 
 /** Só usuários logados no painel podem gastar a cota da IA. */
-async function isLoggedIn(authorization, fetcher) {
+export async function isLoggedIn(authorization, fetcher) {
   if (!/^Bearer \S+/.test(authorization || "")) return false;
   const response = await fetcher(`${cloud.url}/auth/v1/user`, {
     headers: { apikey: cloud.key, Authorization: authorization }, signal: AbortSignal.timeout(15000),

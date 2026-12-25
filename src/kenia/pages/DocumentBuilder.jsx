@@ -4,7 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeDocumentBuilder } from "@/kenia/lib/training-api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
 import { Input } from "@/kenia/components/ui/input";
@@ -21,7 +21,6 @@ import { toast } from "sonner";
 import {
   buildDocumentPreviewHtml,
   deliverFile,
-  documentFunctionError,
   getPrimaryDocumentName,
   htmlToPlainText,
   htmlToWordDocument,
@@ -120,7 +119,7 @@ export default function DocumentBuilder() {
     try {
       const history = messages.slice(-20).map((m) => ({ role: m.role, content: m.content }));
       const selectedType = DOCUMENT_TYPES.find((d) => d.value === docType)?.label || "Petição Inicial";
-      const { data, error } = await supabase.functions.invoke("document-builder", {
+      const { data, error } = await invokeDocumentBuilder({
         body: {
           message: userMsg,
           history,
@@ -128,7 +127,7 @@ export default function DocumentBuilder() {
           document_type: selectedType,
         },
       });
-      if (error) throw await documentFunctionError(error);
+      if (error) throw error;
       if (!data || typeof data !== "object") throw new Error("O serviço retornou uma resposta inválida.");
       if (data.error) throw new Error(data.error);
 
