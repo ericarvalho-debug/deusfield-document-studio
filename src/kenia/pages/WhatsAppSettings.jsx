@@ -287,8 +287,14 @@ export default function WhatsAppSettings() {
     setTesting(true);
     setTestResult(null);
     try {
-      await save();
-      const { data } = await api.post("/whatsapp/test-connection");
+      let data;
+      if (cfg?.provider === "baileys") {
+        const { data: st } = await api.get("/whatsapp/baileys/status");
+        data = { ...st, provider: "baileys" };
+      } else {
+        await save();
+        ({ data } = await api.post("/whatsapp/test-connection"));
+      }
       setTestResult(data);
       if (data.connected) {
         toast.success("WhatsApp conectado!");

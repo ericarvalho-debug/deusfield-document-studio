@@ -1,4 +1,5 @@
 import axios from "axios";
+import { baileysCloudAdapter } from "./baileys-cloud";
 import { supabase } from "@/integrations/supabase/client";
 import { loadChatConfig } from "@/kenia/storage/chatSecretary";
 
@@ -1475,11 +1476,8 @@ liveApi.interceptors.request.use((cfg) => {
   // Injeta ?instance=<nome> nas rotas Baileys para suportar múltiplos números.
   const url = String(cfg.url || "");
   if (url.startsWith("/whatsapp/baileys")) {
-    // As rotas do backend encaminham as chamadas ao sidecar sem expor o token no cliente.
-    const inst = readBaileysInstance();
-    if (inst) {
-      cfg.params = { ...(cfg.params || {}), instance: inst };
-    }
+    // Vai pela nuvem: o backend antigo recusa este domínio e o token não pode ficar no navegador.
+    cfg.adapter = baileysCloudAdapter;
   }
   return cfg;
 });

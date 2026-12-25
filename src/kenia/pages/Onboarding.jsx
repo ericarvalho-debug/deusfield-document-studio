@@ -84,7 +84,7 @@ export default function Onboarding() {
         }
         // Só pede novo QR se ainda não temos um — evita invalidar a sessão atual
         if (!qrImg && !stopped) {
-          const { data: qrData } = await api.get("/whatsapp/qr");
+          const { data: qrData } = await api.get("/whatsapp/baileys/qr");
           applyQrResponse(qrData);
         }
       } catch {}
@@ -107,15 +107,20 @@ export default function Onboarding() {
   const saveWhatsApp = async () => {
     setSaving(true);
     try {
-      await api.put("/whatsapp/config", {
-        provider: "baileys", ...zapi,
-        bot_enabled: true, bot_prompt: data.bot_prompt,
-      });
-      toast.success("Configuração WhatsApp salva");
-      const { data: qrData } = await api.get("/whatsapp/qr");
+      // O serviço antigo pode recusar a gravação; isso não deve impedir o QR Code.
+      try {
+        await api.put("/whatsapp/config", {
+          provider: "baileys", ...zapi,
+          bot_enabled: true, bot_prompt: data.bot_prompt,
+        });
+        toast.success("Configuração WhatsApp salva");
+      } catch {
+        toast.warning("A configuração não foi salva no serviço antigo.");
+      }
+      const { data: qrData } = await api.get("/whatsapp/baileys/qr");
       if (!applyQrResponse(qrData)) toast.info("Aguardando o QR Code do WhatsApp...");
     } catch {
-      toast.error("Erro ao salvar WhatsApp");
+      toast.error("Erro ao obter o QR Code do WhatsApp");
     } finally {
       setSaving(false);
     }
@@ -124,7 +129,7 @@ export default function Onboarding() {
   const checkConnection = async () => {
     setChecking(true);
     try {
-      const { data: r } = await api.post("/whatsapp/test-connection");
+      const { data: r } = await api.get("/whatsapp/baileys/status");
       if (r.connected) {
         setConnected(true);
         setQrImg(null);
