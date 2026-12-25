@@ -1,6 +1,6 @@
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
-import { registerTrainingRoute } from "./training-route.mjs";
+import { registerTrainingRoute, isLoggedIn } from "./training-route.mjs";
 import { chatCompletion } from "./training-ai.bundle.mjs";
 import { createWaStore } from "./wa-store.mjs";
 import { registerDocumentRoute } from "./document-route.mjs";
@@ -668,6 +668,13 @@ const appendMessage = (jid, msg) => {
   const list = messagesStore.get(jid) || [];
   list.push(msg);
   messagesStore.set(jid, list);
+  // Mantém a prévia e o contador de não lidas da lista de conversas.
+  const contact = contactsStore.get(jid);
+  if (contact) Object.assign(contact, {
+    last_message: msg.text,
+    last_message_at: msg.created_at || new Date().toISOString(),
+    ...(msg.strategy === "incoming" ? { unread: Number(contact.unread || 0) + 1 } : {}),
+  });
   waStore.save();
   dbInsertMessage(jid, msg, contactsStore.get(jid));
 };
@@ -4181,8 +4188,22 @@ app.get("/api/whatsapp/qr/image", async (_req, res) => {
 });
 
 // ---- Enviar mensagem ----
+async function sendViaSidecar(req, res) {
+  if (!await isLoggedIn(req.headers.authorization, fetch)) return res.status(401).json({ ok: false, delivered: false, error: "Entre no painel para enviar mensagens." });
+  const { to, phone, contact_phone, contact_id, message, text } = req.body || {};
+  const jid = String(to || (String(contact_id || "").includes("@") ? contact_id : normalizeRecipient(phone || contact_phone)) || "").toLowerCase();
+  const body = String(message || text || "").trim();
+  if (!jid || !body) return res.status(400).json({ ok: false, delivered: false, error: "Informe o contato e a mensagem." });
+  await sendSidecarText({ baseUrl: process.env.BAILEYS_URL, token: process.env.BAILEYS_INTERNAL_TOKEN || "legalflow-baileys-2026", phone: contactsStore.get(jid)?.phone || jidToPhone(jid), jid, text: body });
+  const sent = { id: `msg-${Date.now()}`, text: body, from_me: true, created_at: new Date().toISOString() };
+  upsertContact(jid, { last_message: sent.text, last_message_at: sent.created_at, unread: 0 });
+  appendMessage(jid, sent);
+  return res.json(ok({ delivered: true, to: jid, message: sent }));
+}
+
 app.post("/api/whatsapp/send", async (req, res) => {
   try {
+    if (useExternalBaileys()) return await sendViaSidecar(req, res);
     if (!sock || connectionState !== "open") {
       return res
         .status(503)
