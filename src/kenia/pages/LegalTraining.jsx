@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, Component } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeTraining } from "@/kenia/lib/training-api";
 import { API, HAS_BACKEND } from "@/kenia/lib/api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
@@ -30,14 +31,14 @@ const invokeTrainingAI = async (name, options) => {
     const request = body.action === "evaluate_and_correct" ? requestTrainingCorrection : body.action === "improve_prompt" ? requestPromptImprovement : requestTrainingEvaluation;
     const data = await request({
       body,
-      primary: () => supabase.functions.invoke(name, { ...options, body }),
+      primary: () => invokeTraining({ body }),
       baseUrl: import.meta.env.VITE_SUPABASE_URL,
       apiKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       accessToken: authData.session?.access_token,
     });
     return { data, error: null };
   }
-  return supabase.functions.invoke(name, { ...options, body });
+  return invokeTraining({ body });
 };
 
 const STORAGE_KEY = "legal-training:state";
@@ -841,7 +842,7 @@ function LegalTraining() {
       if (mode === "secretary") {
         if (!secStrategy) { toast.error("Selecione uma estratégia"); setSending(false); return; }
         setSecLoading(true);
-        const { data, error } = await supabase.functions.invoke("training-ai", {
+        const { data, error } = await invokeTraining({
           body: { action: "secretary_strategy", strategy_id: secStrategy.id },
         });
         setSecLoading(false);
@@ -930,7 +931,7 @@ function LegalTraining() {
         }
       }
 
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: { action: "generate_case", mode, area, difficulty },
       });
       if (error) throw error;
@@ -1374,7 +1375,7 @@ function LegalTraining() {
     setAutoSimData(null);
     setAutoSimProgress("Gerando cenários de captura...");
     try {
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: {
           action: "auto_simulate",
           mode,
@@ -1451,7 +1452,7 @@ function LegalTraining() {
       } else {
         autoLoopPrompt = `Você é um profissional jurídico ${mode === "lawyer" ? "advogado" : "juiz"} experiente. Responda de forma clara, fundamentada e persuasiva, aplicando estratégias de atendimento ao cliente.`;
       }
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: {
           action: "auto_train_loop",
           current_prompt: autoLoopPrompt,
@@ -1503,7 +1504,7 @@ function LegalTraining() {
 
         const batchResults = await Promise.allSettled(batch.map(async (s) => {
           // 1. Gerar cenário
-          const { data: scenData } = await supabase.functions.invoke("training-ai", {
+          const { data: scenData } = await invokeTraining({
             body: { action: "secretary_strategy", strategy_id: s.id },
           });
           if (scenData?.error) throw new Error(scenData.error);
@@ -1518,7 +1519,7 @@ function LegalTraining() {
           });
           const secretaryResponse = respData?.response || "";
           // 3. Avaliar
-          const { data: evalData } = await supabase.functions.invoke("training-ai", {
+          const { data: evalData } = await invokeTraining({
             body: {
               action: "secretary_evaluate",
               scenario, user_response: secretaryResponse,
@@ -1770,7 +1771,7 @@ function LegalTraining() {
                           setSecEval(null);
                           setSecImprovedPrompt(null);
                           try {
-                            const { data, error } = await supabase.functions.invoke("training-ai", {
+                            const { data, error } = await invokeTraining({
                               body: { action: "secretary_strategy", strategy_id: secStrategy.id },
                             });
                             if (error) throw error;

@@ -1,5 +1,6 @@
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
+import { registerTrainingRoute } from "./training-route.mjs";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
   getSystemPrompt,
@@ -4659,6 +4660,7 @@ app.post("/api/chat/message", async (req, res) => {
 });
 
 registerAiBuilderRoutes(app);
+registerTrainingRoute(app);
 
 // ---- Webhook do Baileys Sidecar (recebe mensagens do WhatsApp) ----
 app.post("/api/whatsapp/webhook/baileys", async (req, res) => {

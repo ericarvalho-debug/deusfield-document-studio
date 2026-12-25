@@ -1,0 +1,22 @@
+import { supabase } from "@/integrations/supabase/client";
+
+// A nuvem não tem chave de IA: o treinamento roda no backend da Railway.
+const TRAINING_URL = import.meta.env.VITE_TRAINING_URL || "https://backend-gygy-production.up.railway.app";
+
+/** Mesmo formato de retorno de supabase.functions.invoke. */
+export async function invokeTraining({ body }) {
+  try {
+    const { data: auth } = await supabase.auth.getSession();
+    const response = await fetch(`${TRAINING_URL}/api/training-ai`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.session?.access_token || ""}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(150000),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) return { data: null, error: new Error(data?.error || `Treinamento indisponível (${response.status})`) };
+    return { data, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+}

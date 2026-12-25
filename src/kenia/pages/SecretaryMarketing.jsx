@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeTraining } from "@/kenia/lib/training-api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
 import { Input } from "@/kenia/components/ui/input";
@@ -88,7 +89,7 @@ export default function SecretaryMarketing() {
     setSelectedStrategy(strategy);
     setSending(true);
     try {
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: { action: "secretary_strategy", strategy_id: strategy.id },
       });
       if (error) throw error;
@@ -121,7 +122,7 @@ export default function SecretaryMarketing() {
 
     try {
       const currentPrompt = loadChatConfig().prompt || CHAT_DEFAULT_PROMPT;
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: { action: "secretary_evaluate", scenario: currentSession.scenario?.scenario || "", user_response: userMsg, strategy_id: currentSession.strategy_id, current_prompt: currentPrompt },
       });
       if (error) throw error;
@@ -176,7 +177,7 @@ export default function SecretaryMarketing() {
         evaluation_summary: feedback.slice(0, 2000), weaknesses, tips };
       const { data: authData } = await supabase.auth.getSession();
       const data = await requestPromptImprovement({ body,
-        primary: () => supabase.functions.invoke("training-ai", { body }),
+        primary: () => invokeTraining({ body }),
         baseUrl: import.meta.env.VITE_SUPABASE_URL, apiKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         accessToken: authData.session?.access_token });
       if (data?.error) throw new Error(String(data.error));
@@ -229,7 +230,7 @@ export default function SecretaryMarketing() {
         });
       }, 3000);
 
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: { action: "auto_train", current_prompt: currentPrompt },
       });
       clearInterval(progressInterval);
@@ -255,7 +256,7 @@ export default function SecretaryMarketing() {
     setAutoLoopProgress({ iteration: 0, maxIterations: 3, score: 0, status: "Iniciando loop de melhoria..." });
     try {
       const currentPrompt = loadChatConfig().prompt || CHAT_DEFAULT_PROMPT;
-      const { data, error } = await supabase.functions.invoke("training-ai", {
+      const { data, error } = await invokeTraining({
         body: { action: "auto_train_loop", current_prompt: currentPrompt, target_improvement: 20, max_iterations: 3 },
       });
       if (error) throw error;
