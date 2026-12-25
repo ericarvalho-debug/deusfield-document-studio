@@ -38,6 +38,23 @@ export async function sendSidecarText({ baseUrl, token, phone, jid, text }, fetc
   return body;
 }
 
+export async function requestGeminiSecretary({ apiKey, model = "gemini-3.5-flash-lite", messages, system }, fetcher = fetch) {
+  const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.filter(m => m.role !== "system" && m.content)
+        .map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content) }] })),
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error(`Gemini ${response.status}`);
+  const data = await response.json();
+  const reply = responseText({ reply: data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || "").join("") });
+  if (!reply) throw new Error("Gemini retornou resposta vazia");
+  return { ok: true, provider: "gemini", model, reply };
+}
+
 export function hostedProviders(providers) {
   return providers.filter(provider => provider !== "fcc" && provider !== "ollama");
 }
