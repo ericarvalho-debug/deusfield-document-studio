@@ -418,7 +418,14 @@ const corsOptions = {
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "x-internal-token", "x-instance"],
 };
-app.use(cors(corsOptions));
+// "/" e "/api/health" são públicos: respondem a qualquer origem (o painel da Railway
+// confere o endereço com Origin https://railway.com), sem cabeçalhos CORS para estranhos.
+const restrictedCors = cors(corsOptions);
+app.use((req, res, next) => {
+  const isProbe = ["GET", "HEAD"].includes(req.method) && ["/", "/api/health"].includes(req.path);
+  if (isProbe && !isAllowedOrigin(req.headers.origin, process.env.CORS_ORIGIN)) return next();
+  return restrictedCors(req, res, next);
+});
 app.options(/.*/, cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 
