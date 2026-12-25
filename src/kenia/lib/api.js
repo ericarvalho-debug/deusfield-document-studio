@@ -7,10 +7,11 @@ import { loadChatConfig } from "@/kenia/storage/chatSecretary";
 const readBaileysInstance = () => {
   try { return (localStorage.getItem("kenia:baileys-instance") || "").trim(); } catch { return ""; }
 };
-const DEFAULT_BACKEND = "https://backend-gygy.onrender.com";
+const DEFAULT_BACKEND = "https://backend-gygy-production.up.railway.app";
 // Serviços antigos que foram removidos do Render. Se a URL salva no navegador
 // ou a env de build apontar para eles, caímos no backend atual (evita o 404).
 const DEAD_BACKENDS = new Set([
+  "https://backend-gygy.onrender.com",
   "https://deusfiel-backend.onrender.com",
   "https://deusfiel-baileys.onrender.com",
   "https://deusfiel.onrender.com",

@@ -2,6 +2,7 @@ import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedP
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerTrainingRoute } from "./training-route.mjs";
 import { chatCompletion } from "./training-ai.bundle.mjs";
+import { createWaStore } from "./wa-store.mjs";
 import { registerDocumentRoute } from "./document-route.mjs";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
@@ -555,6 +556,7 @@ let lastQrEnsureAt = 0;
 // ---- Armazenamento em memória de contatos e mensagens ----
 const contactsStore = new Map(); // jid -> contato
 const messagesStore = new Map(); // jid -> Array<mensagens>
+const waStore = createWaStore(contactsStore, messagesStore);
 const processedAutoReplyMessageIds = new Set();
 const debugInstructions = [];
 const legalDeadlines = [
@@ -656,6 +658,7 @@ const upsertContact = (jid, patch = {}) => {
   };
   const next = { ...prev, ...patch };
   contactsStore.set(jid, next);
+  waStore.save();
   dbUpsertContact(next);
   return next;
 };
@@ -665,6 +668,7 @@ const appendMessage = (jid, msg) => {
   const list = messagesStore.get(jid) || [];
   list.push(msg);
   messagesStore.set(jid, list);
+  waStore.save();
   dbInsertMessage(jid, msg, contactsStore.get(jid));
 };
 
