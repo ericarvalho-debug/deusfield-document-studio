@@ -2689,7 +2689,7 @@ function LegalTraining() {
             <TabsTrigger value="config"><BookOpen className="w-3 h-3 mr-1" /> Config</TabsTrigger>
             <TabsTrigger value="chat" disabled={!currentSession}><MessageSquare className="w-3 h-3 mr-1" /> Responder</TabsTrigger>
           </TabsList>
-          <TabsContent value="config" className="flex-1 min-h-0 mt-2 flex flex-col overflow-hidden">
+          <TabsContent value="config" className="flex-1 min-h-0 mt-2 flex flex-col overflow-hidden data-[state=inactive]:hidden">
             <ScrollArea className="flex-1 min-h-0 p-3">
               <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-2">
@@ -2954,7 +2954,7 @@ function LegalTraining() {
               </div>
             </ScrollArea>
           </TabsContent>
-          <TabsContent value="chat" className="h-[70dvh] shrink-0 mt-2 flex flex-col overflow-hidden">
+          <TabsContent value="chat" className="mt-2 flex flex-col data-[state=inactive]:hidden">
             <ScrollArea className="flex-1 min-h-0 p-3">
                 <div className="space-y-3">
                   {currentSession?.messages.map((m, i) => {
@@ -3181,7 +3181,7 @@ function LegalTraining() {
       </div>
       </TabsContent>
 
-      <TabsContent value="conversas" className="flex-1 min-h-0 mt-2 flex flex-col">
+      <TabsContent value="conversas" className="flex-1 min-h-0 mt-2 flex flex-col data-[state=inactive]:hidden">
         <div className="h-full max-lg:hidden grid grid-cols-[220px_1fr_240px] gap-3 overflow-hidden">
           {/* Col 1: Conversations list */}
           <div className="flex flex-col border border-border rounded-xl bg-card overflow-hidden">
@@ -3464,7 +3464,7 @@ function LegalTraining() {
         </div>
 
         {/* Mobile: Conversas */}
-        <div className="h-[70dvh] shrink-0 lg:h-auto lg:hidden flex flex-col">
+        <div className="lg:hidden flex flex-col">
           <Tabs value={waMobileTab} onValueChange={setWaMobileTab} className="h-full flex flex-col min-h-0">
             <TabsList className="shrink-0 sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
               <TabsTrigger value="contatos"><Phone className="w-3 h-3 mr-1" /> Contatos</TabsTrigger>
