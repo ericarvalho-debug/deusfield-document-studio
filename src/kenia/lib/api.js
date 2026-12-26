@@ -1424,7 +1424,7 @@ const staticPatch = async (url, body = {}) => {
   return response({ ok: true, fallback: true });
 };
 
-const staticDelete = (url) => {
+const staticDelete = async (url) => {
   const [path] = String(url).split("?");
   const removeFrom = (key, fallback) => {
     const id = path.split("/").pop();
@@ -1433,7 +1433,11 @@ const staticDelete = (url) => {
   };
   if (path.startsWith("/leads/")) return removeFrom("leads", seedLeads);
   if (path.startsWith("/finance/transactions/")) return removeFrom("transactions", seedTransactions);
-  if (path.startsWith("/appointments/")) return removeFrom("appointments", seedAppointments);
+  if (path.startsWith("/appointments/")) {
+    const { error } = await supabase.from("appointments").delete().eq("id", path.split("/").pop());
+    if (error) console.warn("Falha ao excluir agendamento no banco", error);
+    return removeFrom("appointments", seedAppointments);
+  }
   if (path.startsWith("/legal-deadlines/")) return removeFrom("legal_deadlines", seedLegalDeadlines);
   if (path.startsWith("/processes/")) return removeFrom("processes", seedProcesses);
   if (path.startsWith("/creatives/")) return removeFrom("creatives", seedCreatives);
@@ -1509,7 +1513,7 @@ const fallbackToStaticGetPaths = new Set([
 ]);
 
 const isEmptyPayload = (data) => {
-  if (data == null) return true;
+  if (data == null || data.fallback) return true;
   if (Array.isArray(data)) return data.length === 0;
   if (typeof data === "object" && "items" in data) return !data.items || data.items.length === 0;
   return false;
@@ -1570,7 +1574,7 @@ export const api = HAS_BACKEND
       },
       delete: (url, config) => {
         const p = String(url).split("?")[0];
-        if (p.startsWith("/legal-deadlines/") || staticOnlyMutationPrefixes.some((pre) => p.startsWith(pre))) {
+        if (p.startsWith("/appointments/") || p.startsWith("/processes/") || p.startsWith("/legal-deadlines/") || staticOnlyMutationPrefixes.some((pre) => p.startsWith(pre))) {
           return staticDelete(url);
         }
         return liveApi.delete(url, config);

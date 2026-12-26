@@ -130,6 +130,7 @@ const WhatsAppMedia = lazyWithReload(() => import("@/kenia/pages/WhatsAppMedia")
 const Agenda = lazyWithReload(() => import("@/kenia/pages/Agenda"));
 const Onboarding = lazyWithReload(() => import("@/kenia/pages/Onboarding"));
 const Consulta = lazyWithReload(() => import("@/kenia/pages/Consulta"));
+const ApiKeys = lazyWithReload(() => import("@/kenia/pages/ApiKeys"));
 const Settings = lazyWithReload(() => import("@/kenia/pages/Settings"));
 const DebugTool = lazyWithReload(() => import("@/kenia/pages/DebugTool"));
 const EmergentLogin = lazyWithReload(() => import("@/kenia/pages/EmergentLogin"));
@@ -220,6 +221,7 @@ function App() {
               <Route path="/app/whatsapp" element={<WhatsAppSettings />} />
               <Route path="/app/whatsapp-logs" element={<WhatsAppLogs />} />
               <Route path="/app/whatsapp-media" element={<WhatsAppMedia />} />
+              <Route path="/app/keys" element={<ApiKeys />} />
               <Route path="/app/settings" element={<AdminGuard><Settings /></AdminGuard>} />
               <Route path="/app/debug" element={<AdminGuard><DebugTool /></AdminGuard>} />
               <Route path="/app/emergent-login" element={<EmergentLogin />} />

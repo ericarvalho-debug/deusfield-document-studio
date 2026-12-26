@@ -27,5 +27,5 @@ const bundle = (contents, outfile) => build({
   } }],
 });
 
-await bundle('import "../supabase/functions/training-ai/index.ts"; export { handler, cloud } from "./training-deno-shim.mjs"; export { chatCompletion } from "../supabase/functions/_shared/llm.ts";', "backend/training-ai.bundle.mjs");
+await bundle('import "../supabase/functions/training-ai/index.ts"; export { handler, cloud } from "./training-deno-shim.mjs"; export { chatCompletion } from "../supabase/functions/_shared/llm.ts"; export { REALISM_PROMPT } from "../supabase/functions/_shared/realism.ts";', "backend/training-ai.bundle.mjs");
 await bundle('import "../supabase/functions/document-builder/index.ts"; export { handler } from "./training-deno-shim.mjs";', "backend/document-builder.bundle.mjs");

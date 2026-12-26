@@ -211,7 +211,12 @@ async function startSock() {
         jidRouteCache.set(phone, remoteJid);
         if (phoneJid) jidRouteCache.set(jidToPhone(phoneJid), remoteJid);
 
-        const m = msg.message;
+        // Conversas com mensagens temporárias vêm embrulhadas.
+        let m = msg.message;
+        for (let i = 0; i < 3; i++) {
+          m = m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
+            || m.documentWithCaptionMessage?.message || m;
+        }
         let text = "";
         let audioBase64 = null;
         let audioMime = null;

@@ -6,7 +6,7 @@ import {
   BarChart3, LogOut, MessageSquare, Wrench, Radio,
   CalendarDays, Settings as SettingsIcon, Combine,
   ShieldCheck, Bot, Menu, X, Clapperboard, Gavel, Share2,
-  ClipboardCheck, FolderOpen, FileText, GraduationCap, TrendingUp, Code2, Target,
+  ClipboardCheck, FolderOpen, FileText, GraduationCap, TrendingUp, Code2, Target, KeyRound,
 } from "lucide-react";
 import { Button } from "@/kenia/components/ui/button";
 import { Avatar, AvatarFallback } from "@/kenia/components/ui/avatar";
@@ -48,6 +48,7 @@ const NAV = [
   { to: "/app/whatsapp", label: "WhatsApp", icon: MessageSquare, testid: "nav-whatsapp" },
   { to: "/app/whatsapp-logs", label: "Logs WhatsApp", icon: Radio, testid: "nav-whatsapp-logs" },
   { to: "/app/whatsapp-media", label: "Arquivos WhatsApp", icon: FolderOpen, testid: "nav-whatsapp-media" },
+  { to: "/app/keys", label: "Chaves de IA", icon: KeyRound, testid: "nav-keys" },
   { to: "/app/settings", label: "Configurações", icon: SettingsIcon, testid: "nav-settings" },
   { to: "/app/debug", label: "Debug Tool", icon: Wrench, testid: "nav-debug" },
   { to: "/app/emergent-login", label: "Login Plataforma IA", icon: SettingsIcon, testid: "nav-emergent-login" },
@@ -81,6 +82,7 @@ const PREFETCH = {
   "/app/whatsapp": () => import("@/kenia/pages/WhatsAppSettings"),
   "/app/whatsapp-logs": () => import("@/kenia/pages/WhatsAppLogs"),
   "/app/whatsapp-media": () => import("@/kenia/pages/WhatsAppMedia"),
+  "/app/keys": () => import("@/kenia/pages/ApiKeys"),
   "/app/settings": () => import("@/kenia/pages/Settings"),
   "/app/debug": () => import("@/kenia/pages/DebugTool"),
 };

@@ -33,6 +33,8 @@ export const judgeFetcher = (_url, init) => {
   return fetch(`${TRAINING_URL}/api/training-ai/chat`, { ...init, headers });
 };
 
+export const invokeKeys = (action, body) => invokeBackend(`keys/${action}`, body);
+export const invokeAssistant = (body) => invokeBackend("assistant", body);
 export const invokeTraining = ({ body }) => invokeBackend("training-ai", body);
 export const invokeDocumentBuilder = ({ body }) => invokeBackend("document-builder", body);
 
