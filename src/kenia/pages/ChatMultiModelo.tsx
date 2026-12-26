@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Send, Loader2, Bot, Trash2, Server, Sparkles, Brain, Zap, Cloud, Cpu } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { readChatSse } from "../lib/chat-stream";
+import { withBackendFallback } from "../lib/ai-fallback";
 
 // Modelos oferecidos: Provedores cloud gratuitos (funcionam com PC desligado) + locais
 const MODELS = [
@@ -163,7 +164,7 @@ const SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6emJnandwZnhva2FncnZtZG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDk2NzgsImV4cCI6MjA5OTgyNTY3OH0.4lX8OydcmKTx_U2A0MvMCs1-ZBKpQUcKFjSFsNfBttc";
 
 const MULTI_MODEL_FN = `${SUPABASE_URL}/functions/v1/multi-model-chat`;
-const CHAT_AI_FN = `${SUPABASE_URL}/functions/v1/chat-ai`;
+const aiFetch = withBackendFallback(() => toast.info("Modelo da nuvem indisponível: respondido pelo Gemini.", { id: "ia-reserva" }));
 
 // Ollama é opcional (só se houver um servidor público). Sem ele, usa o gateway na nuvem.
 const DEFAULT_OLLAMA_URL = import.meta.env.VITE_OLLAMA_URL || "";
@@ -283,21 +284,19 @@ export default function ChatMultiModelo() {
 
   const readSse = readChatSse;
 
-  const streamGateway = async (allMessages) => {
-    const res = await fetch(CHAT_AI_FN, {
+  const streamMultiModel = async (modelId, allMessages) => {
+    const res = await aiFetch(MULTI_MODEL_FN, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify({
-        message: allMessages[allMessages.length - 1]?.content || "",
-        history: allMessages.slice(0, -1).filter((m) => m.role !== "system"),
-        system_prompt: system,
-        model: selected.model || selected.id,
-        stream: true,
+        messages: allMessages.filter((m) => m.role !== "system"),
+        system,
+        model: modelId,
       }),
-      signal: AbortSignal.any([abortRef.current.signal, AbortSignal.timeout(150_000)]),
+      signal: modelId === "openai/gpt-6.1-sol" ? abortRef.current.signal : AbortSignal.any([abortRef.current.signal, AbortSignal.timeout(150_000)]),
     });
     if (!res.ok) {
-      let msg = `Gateway HTTP ${res.status}`;
+      let msg = `Multi-modelo HTTP ${res.status}`;
       try {
         const err = await res.json();
         msg = err?.error || msg;
@@ -308,49 +307,11 @@ export default function ChatMultiModelo() {
     if (contentType.includes("application/json")) {
       const data = await res.json();
       const reply = readJsonReply(data);
-      if (!reply) throw new Error(data?.error || "O gateway retornou uma resposta vazia.");
+      if (!reply) throw new Error(data?.error || "Resposta vazia do multi-modelo.");
       appendAssistantChunk(reply);
       return reply;
     }
-    return readSse(res, appendAssistantChunk);
-  };
-
-  const streamMultiModel = async (modelId, allMessages) => {
-    try {
-      const res = await fetch(MULTI_MODEL_FN, {
-        method: "POST",
-        headers: await getAuthHeaders(),
-        body: JSON.stringify({
-          messages: allMessages.filter((m) => m.role !== "system"),
-          system,
-          model: modelId,
-        }),
-        signal: modelId === "openai/gpt-6.1-sol" ? abortRef.current.signal : AbortSignal.any([abortRef.current.signal, AbortSignal.timeout(150_000)]),
-      });
-      if (!res.ok) {
-        let msg = `Multi-modelo HTTP ${res.status}`;
-        try {
-          const err = await res.json();
-          msg = err?.error || msg;
-        } catch {}
-        throw new Error(msg);
-      }
-      const contentType = res.headers.get("content-type") || "";
-      if (contentType.includes("application/json")) {
-        const data = await res.json();
-        const reply = readJsonReply(data);
-        if (!reply) throw new Error(data?.error || "Resposta vazia do multi-modelo.");
-        appendAssistantChunk(reply);
-        return reply;
-      }
-      return await readSse(res, appendAssistantChunk);
-    } catch (e) {
-      if (userAborted() || modelId === "openai/gpt-6.1-sol") throw e;
-      console.warn("[ChatMultiModelo] multi-modelo falhou, usando chat-ai:", (e as Error)?.message);
-      dropStreamingAssistant();
-      toast.warning("Modelo indisponível — usando o gateway como alternativa.");
-      return streamGateway(allMessages);
-    }
+    return await readSse(res, appendAssistantChunk);
   };
 
   const streamOllama = async (allMessages) => {
@@ -420,7 +381,7 @@ export default function ChatMultiModelo() {
       { role: "system", content: system },
       ...messages,
       userMessage,
-    ];
+    ].filter((m) => !(m.role === "assistant" && m.content.startsWith("Erro: ")));
 
     try {
       let response = "";
@@ -438,10 +399,7 @@ export default function ChatMultiModelo() {
       } else {
         response = await streamMultiModel(selected.model || selected.id, allMessages);
       }
-      if (!response.trim()) {
-        dropStreamingAssistant();
-        response = await streamGateway(allMessages);
-      }
+      if (!response.trim()) throw new Error("A IA retornou uma resposta vazia.");
       finalizeAssistant();
     } catch (e) {
       if (userAborted()) {

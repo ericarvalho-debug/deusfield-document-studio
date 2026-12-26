@@ -1,5 +1,12 @@
 # Trabalho atual
 
+## Pedidos em andamento
+- [ ] Corrigir o Juiz Virtual (/app/juiz-virtual).
+- [ ] Validar aviso de erro, preservação do caso e ausência de reenvios automáticos no Juiz Virtual.
+- [ ] Verificar os botões Enviar caso, Melhorar sentença e Gerar prompt no navegador.
+- [ ] Geração real do parecer: bloqueada por falta de créditos de IA (HTTP 402 confirmado nos registros).
+- WhatsApp, QR Code e secretária: fora do pedido atual, conforme orientação do usuário.
+
 ## Secretária do WhatsApp — Railway e nuvem
 
 - [ ] Integrar raciocínio lógico e perguntas gerais ao modelo da nuvem usado também pelo chat multimodelo.

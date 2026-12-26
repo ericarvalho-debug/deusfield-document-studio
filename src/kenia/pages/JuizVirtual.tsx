@@ -42,8 +42,10 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_JUDGE_MODEL, requestJudgeReply, resolveJudgeModel } from "../lib/judge-response";
 import { requestJudgeAction, type JudgeAction } from "../lib/judge-actions";
+import { withBackendFallback } from "../lib/ai-fallback";
 
 const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const aiFetch = withBackendFallback(() => toast.info("Modelo da nuvem indisponível: respondido pelo Gemini.", { id: "ia-reserva" }));
 
 type Attachment = { name: string; mime: string; dataUrl: string; kind: "image" | "pdf" };
 type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[] };
@@ -131,6 +133,8 @@ export default function JuizVirtual() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const sendingRef = useRef(false);
   const [configOpen, setConfigOpen] = useState(false);
   const [model, setModel] = useState<string>(() => {
     const stored = localStorage.getItem("juiz_model") || "";
@@ -213,7 +217,9 @@ export default function JuizVirtual() {
 
   const send = async () => {
     const text = input.trim();
-    if ((!text && attachments.length === 0) || loading || actionInFlight.current) return;
+    if ((!text && attachments.length === 0) || loading || sendingRef.current || actionInFlight.current) return;
+    sendingRef.current = true;
+    setRequestError(null);
     const userMsg: Msg = { role: "user", content: text, attachments: attachments.length ? attachments : undefined };
     const next: Msg[] = [...messages, userMsg, { role: "assistant", content: "" }];
     setMessages(next);
@@ -251,7 +257,7 @@ export default function JuizVirtual() {
           lastUpdate = 0;
           setMessages((prev) => { const copy = [...prev]; copy[copy.length - 1] = { role: "assistant", content: "" }; return copy; });
         },
-      });
+      }, aiFetch);
       // Final update with complete content
       setMessages((prev) => {
         const copy = [...prev];
@@ -261,13 +267,19 @@ export default function JuizVirtual() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       toast.error(msg);
+      setRequestError(msg);
+      if (!streamingContentRef.current.trim()) {
+        setInput(text);
+        setAttachments(userMsg.attachments || []);
+      }
       setMessages((prev) => {
-        if (!streamingContentRef.current.trim()) return prev.slice(0, -1);
+        if (!streamingContentRef.current.trim()) return prev.slice(0, -2);
         const copy = [...prev];
         copy[copy.length - 1] = { role: "assistant", content: `${streamingContentRef.current}\n\n> Resposta interrompida: ${msg}` };
         return copy;
       });
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -280,7 +292,8 @@ export default function JuizVirtual() {
   }, [showImprovedSentence, showImprovedPrompt, improvedSentence, improvedPromptData]);
 
   const runJudgeAction = async (action: JudgeAction, index: number) => {
-    if (loading || actionInFlight.current) return;
+    if (loading || sendingRef.current || actionInFlight.current) return;
+    setRequestError(null);
     actionInFlight.current = true;
     setActiveAction({ index, action });
     const prompt = action === "improve_prompt";
@@ -292,12 +305,14 @@ export default function JuizVirtual() {
         baseUrl: import.meta.env.VITE_SUPABASE_URL, apiKey: ANON,
         authorization: `Bearer ${data.session?.access_token || ANON}`,
         model, area, action, messages, index,
-      });
+      }, aiFetch);
       if (prompt) { setImprovedPromptData(result); setShowImprovedPrompt(true); }
       else { setImprovedSentence(result.corrected_response); setShowImprovedSentence(true); }
       toast.success(prompt ? "Prompt melhorado gerado!" : "Sentença melhorada gerada!");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      toast.error(message);
+      setRequestError(message);
     } finally {
       actionInFlight.current = false; setActiveAction(null);
       setImprovingPrompt(false); setImprovingSentence(false);
@@ -642,6 +657,13 @@ export default function JuizVirtual() {
         onChange={(e) => handleFiles(e.target.files)}
       />
 
+      {requestError && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          {requestError}
+        </div>
+      )}
+      {loading && <p role="status" className="text-sm text-muted-foreground">O Juiz Virtual está analisando o caso. Aguarde a conclusão.</p>}
+
       {/* Input row */}
       <div className="flex gap-2 items-end">
         <Button
@@ -655,6 +677,7 @@ export default function JuizVirtual() {
           <Paperclip className="h-5 w-5" />
         </Button>
         <Textarea
+          aria-label="Caso jurídico"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

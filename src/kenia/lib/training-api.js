@@ -3,6 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 // A nuvem não tem chave de IA: o treinamento roda no backend da Railway.
 const TRAINING_URL = import.meta.env.VITE_TRAINING_URL || "https://backend-gygy-production.up.railway.app";
 
+/** Cabeçalho com o login do painel. */
+export async function sessionHeaders() {
+  const { data } = await supabase.auth.getSession();
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
+
 /** Mesmo formato de retorno de supabase.functions.invoke. */
 async function invokeBackend(path, body) {
   try {
@@ -29,3 +35,19 @@ export const judgeFetcher = (_url, init) => {
 
 export const invokeTraining = ({ body }) => invokeBackend("training-ai", body);
 export const invokeDocumentBuilder = ({ body }) => invokeBackend("document-builder", body);
+
+/** Gera a imagem no backend (a nuvem não tem provedor de imagem). */
+export async function generateCreative(body) {
+  try {
+    const response = await fetch(`${TRAINING_URL}/api/creatives/generate`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(170000),
+    });
+    const data = await response.json();
+    const raw = data.image_b64 || "";
+    if (!raw) return { image: "", error: data.error || "Imagem não gerada" };
+    return { image: `data:image/${raw.startsWith("/9j/") ? "jpeg" : "png"};base64,${raw}` };
+  } catch {
+    return { image: "", error: "Não foi possível falar com o servidor de imagens." };
+  }
+}
