@@ -77,7 +77,7 @@ export default function VirtualSecretaryAvatar() {
       <button
         type="button"
         onClick={handleClick}
-        className={`pointer-events-auto group relative h-20 w-20 rounded-full overflow-hidden ring-2 ring-amber-300/80 shadow-[0_8px_24px_rgba(212,175,55,0.45)] bg-amber-50 transition-transform hover:scale-105 ${
+        className={`pointer-events-auto group relative h-14 w-14 lg:h-20 lg:w-20 rounded-full overflow-hidden ring-2 ring-amber-300/80 shadow-[0_8px_24px_rgba(212,175,55,0.45)] bg-amber-50 transition-transform hover:scale-105 ${
           state === "speaking" ? "animate-pulse" : ""
         } ${state === "alerting" ? "ring-4 ring-rose-400 animate-bounce" : ""}`}
         aria-label="Assistente virtual Kênia"
