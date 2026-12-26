@@ -1,3 +1,5 @@
+import { invokeKeys } from "@/kenia/lib/training-api";
+import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/kenia/contexts/AuthContext";
@@ -135,6 +137,27 @@ export default function AppLayout() {
     const timer = setInterval(loadDeadlineAlerts, 60000);
     return () => clearInterval(timer);
   }, []);
+
+  // A secretária avisa quando as chaves de IA começam a acabar.
+  useEffect(() => {
+    let last = "";
+    const checkKeys = async () => {
+      const { data } = await invokeKeys("status");
+      const text = (data?.warnings || [])
+        .map((w) => `${w.label}: ${w.available ? "resta só uma chave" : "todas as chaves esgotadas"}`)
+        .join(". ");
+      if (text && text !== last) {
+        toast.warning(`Secretária: ${text}.`, {
+          duration: 15000,
+          action: { label: "Cadastrar reserva", onClick: () => navigate("/app/keys") },
+        });
+      }
+      last = text;
+    };
+    checkKeys().catch(() => {});
+    const timer = setInterval(() => checkKeys().catch(() => {}), 5 * 60000);
+    return () => clearInterval(timer);
+  }, [navigate]);
 
   const handleLogout = () => {
     logout();
