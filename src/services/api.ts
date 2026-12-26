@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_BACKEND_URL || 'https://backend-gygy.onrender.com'
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'https://backend-gygy-production.up.railway.app'
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system'

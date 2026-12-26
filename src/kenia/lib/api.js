@@ -1,4 +1,4 @@
-import { generateCreative } from "./training-api";
+import { generateCreative, sessionHeaders } from "./training-api";
 import axios from "axios";
 import { baileysCloudAdapter } from "./baileys-cloud";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,10 +7,11 @@ import { loadChatConfig } from "@/kenia/storage/chatSecretary";
 const readBaileysInstance = () => {
   try { return (localStorage.getItem("kenia:baileys-instance") || "").trim(); } catch { return ""; }
 };
-const DEFAULT_BACKEND = "https://backend-gygy.onrender.com";
+const DEFAULT_BACKEND = "https://backend-gygy-production.up.railway.app";
 // Serviços antigos que foram removidos do Render. Se a URL salva no navegador
 // ou a env de build apontar para eles, caímos no backend atual (evita o 404).
 const DEAD_BACKENDS = new Set([
+  "https://backend-gygy.onrender.com",
   "https://deusfiel-backend.onrender.com",
   "https://deusfiel-baileys.onrender.com",
   "https://deusfiel.onrender.com",
@@ -1423,7 +1424,7 @@ const staticPatch = async (url, body = {}) => {
   return response({ ok: true, fallback: true });
 };
 
-const staticDelete = (url) => {
+const staticDelete = async (url) => {
   const [path] = String(url).split("?");
   const removeFrom = (key, fallback) => {
     const id = path.split("/").pop();
@@ -1432,7 +1433,11 @@ const staticDelete = (url) => {
   };
   if (path.startsWith("/leads/")) return removeFrom("leads", seedLeads);
   if (path.startsWith("/finance/transactions/")) return removeFrom("transactions", seedTransactions);
-  if (path.startsWith("/appointments/")) return removeFrom("appointments", seedAppointments);
+  if (path.startsWith("/appointments/")) {
+    const { error } = await supabase.from("appointments").delete().eq("id", path.split("/").pop());
+    if (error) console.warn("Falha ao excluir agendamento no banco", error);
+    return removeFrom("appointments", seedAppointments);
+  }
   if (path.startsWith("/legal-deadlines/")) return removeFrom("legal_deadlines", seedLegalDeadlines);
   if (path.startsWith("/processes/")) return removeFrom("processes", seedProcesses);
   if (path.startsWith("/creatives/")) return removeFrom("creatives", seedCreatives);
@@ -1441,9 +1446,11 @@ const staticDelete = (url) => {
 
 const liveApi = axios.create({ baseURL: API });
 
-liveApi.interceptors.request.use((cfg) => {
+liveApi.interceptors.request.use(async (cfg) => {
   const token = localStorage.getItem("lf_token");
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
+  // Enviar pelo WhatsApp exige o login do painel.
+  if (String(cfg.url || "") === "/whatsapp/send") Object.assign(cfg.headers, await sessionHeaders());
   // Injeta ?instance=<nome> nas rotas Baileys para suportar múltiplos números.
   const url = String(cfg.url || "");
   if (url.startsWith("/whatsapp/baileys")) {
@@ -1477,7 +1484,6 @@ const cloudFirstPostPaths = new Set([
   "/appointments", "/legal-deadlines", "/legal-deadlines/sync", "/leads", "/public/leads",
   "/finance/transactions",
   "/processes",
-  "/whatsapp/send",
   "/public/consulta",
   "/legislation/refresh",
   "/seed/demo",
@@ -1496,7 +1502,6 @@ const fallbackToStaticPostPaths = new Set([
 // populado leads/contatos/processos/etc.
 const fallbackToStaticGetPaths = new Set([
   "/leads",
-  "/whatsapp/contacts",
   "/whatsapp/config",
   "/whatsapp/logs",
   "/processes",
@@ -1508,7 +1513,7 @@ const fallbackToStaticGetPaths = new Set([
 ]);
 
 const isEmptyPayload = (data) => {
-  if (data == null) return true;
+  if (data == null || data.fallback) return true;
   if (Array.isArray(data)) return data.length === 0;
   if (typeof data === "object" && "items" in data) return !data.items || data.items.length === 0;
   return false;
@@ -1569,7 +1574,7 @@ export const api = HAS_BACKEND
       },
       delete: (url, config) => {
         const p = String(url).split("?")[0];
-        if (p.startsWith("/legal-deadlines/") || staticOnlyMutationPrefixes.some((pre) => p.startsWith(pre))) {
+        if (p.startsWith("/appointments/") || p.startsWith("/processes/") || p.startsWith("/legal-deadlines/") || staticOnlyMutationPrefixes.some((pre) => p.startsWith(pre))) {
           return staticDelete(url);
         }
         return liveApi.delete(url, config);

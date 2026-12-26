@@ -3,6 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 // A nuvem não tem chave de IA: o treinamento roda no backend da Railway.
 const TRAINING_URL = import.meta.env.VITE_TRAINING_URL || "https://backend-gygy-production.up.railway.app";
 
+/** Cabeçalho com o login do painel. */
+export async function sessionHeaders() {
+  const { data } = await supabase.auth.getSession();
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
+
 /** Mesmo formato de retorno de supabase.functions.invoke. */
 async function invokeBackend(path, body) {
   try {
@@ -27,6 +33,8 @@ export const judgeFetcher = (_url, init) => {
   return fetch(`${TRAINING_URL}/api/training-ai/chat`, { ...init, headers });
 };
 
+export const invokeKeys = (action, body) => invokeBackend(`keys/${action}`, body);
+export const invokeAssistant = (body) => invokeBackend("assistant", body);
 export const invokeTraining = ({ body }) => invokeBackend("training-ai", body);
 export const invokeDocumentBuilder = ({ body }) => invokeBackend("document-builder", body);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDataChanged } from "@/kenia/lib/use-data-changed";
 import { api } from "@/kenia/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/kenia/components/ui/card";
@@ -61,6 +62,7 @@ export default function CRM() {
   const [syncing, setSyncing] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", case_type: "", description: "" });
 
+  useDataChanged(() => { load(); });
   useEffect(() => {
     api.get("/crm/stages")
       .then((r) => {
@@ -118,7 +120,9 @@ export default function CRM() {
       setAutoLeads(items);
       if (opts.toast) toast.success(`${items.length} caso(s) sincronizado(s) no pipeline`);
     } catch (e) {
-      if (opts.toast) toast.error("Falha ao sincronizar casos");
+      if (opts.toast) toast.error(e?.code === "PGRST205"
+        ? "O banco de dados do Lovable ainda não tem as tabelas. Peça ao Lovable para aplicar as migrações."
+        : "Falha ao sincronizar casos");
     } finally {
       setSyncing(false);
     }

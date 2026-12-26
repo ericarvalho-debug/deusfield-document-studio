@@ -11,6 +11,16 @@ var Deno = {
 };
 var cloud = { url: CLOUD_URL, key: CLOUD_KEY };
 
+// supabase/functions/_shared/realism.ts
+var REALISM_PROMPT = [
+  "Photorealistic photograph indistinguishable from a real one, taken by a professional photographer with a latest-generation DSLR or mirrorless camera and a real lens.",
+  "Natural authentic textures, physically correct lighting, reflections, transparencies and materials, soft shadows coherent with the light source, realistic depth of field, real-world imperfections, natural colors without artificial saturation.",
+  "Realistic cinematic natural light, balanced exposure, discreet natural HDR.",
+  "When people appear: natural skin with pores and small imperfections. Fabrics with real fibres and folds.",
+  "Professional composition, correct perspective and proportions, natural sharpness without over-processing.",
+  "Avoid any AI look: no plastic or waxy skin, no overly smooth surfaces, no 3D render, CGI, illustration or cartoon, no deformed faces or hands, no extra fingers, no artificial glow, no garbled text or watermark."
+].join(" ");
+
 // supabase/functions/_shared/llm.ts
 var LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY");
 var GEMINI_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -70,6 +80,13 @@ async function chatLovable(opts) {
 function messageToText(content) {
   return typeof content === "string" ? content : Array.isArray(content) ? content.map((p) => p?.text || p?.content || "").filter(Boolean).join("\n") : String(content || "");
 }
+function attachmentParts(content) {
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((p) => {
+    const match = /^data:([^;,]+);base64,(.+)$/s.exec(p?.image_url?.url || p?.file?.file_data || "");
+    return match ? [{ inline_data: { mime_type: match[1], data: match[2] } }] : [];
+  });
+}
 var LOVABLE_CHAT_MODELS = /* @__PURE__ */ new Set([
   "google/gemini-3-flash-preview",
   "google/gemini-3.1-flash-lite",
@@ -108,7 +125,7 @@ function messagesToGeminiContents(messages) {
     }
     contents.push({
       role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text }]
+      parts: [{ text }, ...attachmentParts(m.content)]
     });
   }
   return { system: system.join("\n\n"), contents };
@@ -3242,6 +3259,7 @@ N\xC3O ESCREVA A SENTEN\xC7A FORA DO JSON.` },
   }
 });
 export {
+  REALISM_PROMPT,
   chatCompletion,
   cloud,
   handler

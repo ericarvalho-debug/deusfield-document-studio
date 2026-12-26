@@ -10,13 +10,16 @@ export async function isLoggedIn(authorization, fetcher) {
 }
 
 export function registerTrainingRoute(app, { fetcher = fetch, run = handler, chat = chatCompletion } = {}) {
-  // Botões de sentença do Juiz: conversa livre, sem as ações do training-ai.
+  // Juiz Virtual e chat multimodelo: conversa livre, sem as ações do training-ai.
   app.post("/api/training-ai/chat", async (req, res) => {
     try {
-      if (!await isLoggedIn(req.headers.authorization, fetcher)) return res.status(401).json({ error: "Entre no painel para usar o treinamento." });
+      if (!await isLoggedIn(req.headers.authorization, fetcher)) return res.status(401).json({ error: "Entre no painel para usar a IA." });
       const { system, messages = [] } = req.body || {};
       const result = await chat({ messages: [{ role: "system", content: String(system || "") }, ...messages], temperature: 0.2, maxTokens: 8000 });
       const text = result.ok ? result.data?.choices?.[0]?.message?.content : "";
+      // Os outros provedores descartam anexos e responderiam sem ter lido o documento.
+      const attached = messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type !== "text"));
+      if (attached && result.provider !== "gemini") return res.status(502).json({ error: "Não foi possível ler os anexos agora. Tente novamente em um minuto." });
       if (!text) return res.status(502).json({ error: "A IA está no limite de uso. Tente novamente em um minuto." });
       res.json({ response: text });
     } catch (error) {

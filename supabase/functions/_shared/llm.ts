@@ -1,3 +1,4 @@
+import { REALISM_PROMPT } from "./realism.ts";
 // Shared LLM helpers with fallback chain: Meta AI → Emergent (primário, via API) → Claude FCC (local) → Ollama → Lovable → Google Gemini (direct).
 
 type ChatMessage = { role: string; content: any };
@@ -446,6 +447,15 @@ function messageToText(content: any) {
       : String(content || "");
 }
 
+// Imagens e PDFs em data URL: só o Gemini direto os recebe.
+function attachmentParts(content: any) {
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((p: any) => {
+    const match = /^data:([^;,]+);base64,(.+)$/s.exec(p?.image_url?.url || p?.file?.file_data || "");
+    return match ? [{ inline_data: { mime_type: match[1], data: match[2] } }] : [];
+  });
+}
+
 function extractResponsesText(data: any) {
   if (typeof data?.output_text === "string") return data.output_text;
   const parts: string[] = [];
@@ -498,7 +508,7 @@ function messagesToGeminiContents(messages: ChatMessage[]) {
     if (m.role === "system") { system.push(text); continue; }
     contents.push({
       role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text }],
+      parts: [{ text }, ...attachmentParts(m.content)],
     });
   }
   return { system: system.join("\n\n"), contents };
@@ -1213,7 +1223,7 @@ async function imagePollinations(opts: ImageOptions) {
 export async function generateImage(opts: ImageOptions) {
   const humanSubject = hasHumanSubject(opts.prompt);
   // skipTypoNormalization=true means: use the prompt EXACTLY as provided (for legal/forensic prompts)
-  const normalizedPrompt = opts.skipTypoNormalization ? opts.prompt : withFaceSafety(opts.prompt);
+  const normalizedPrompt = opts.skipTypoNormalization ? opts.prompt : `${withFaceSafety(opts.prompt)} ${REALISM_PROMPT}`;
   const faceSafeOpts = { ...opts, prompt: normalizedPrompt, quality: opts.quality || (humanSubject ? "high" : undefined) };
   const pref = opts.preferProvider || "auto";
 

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, Component } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeTraining, judgeFetcher } from "@/kenia/lib/training-api";
+import { invokeTraining, judgeFetcher, sessionHeaders } from "@/kenia/lib/training-api";
 import { API, HAS_BACKEND } from "@/kenia/lib/api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
@@ -700,7 +700,7 @@ function LegalTraining() {
     try {
       const resp = await fetch(`${API}/whatsapp/send`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await sessionHeaders()) },
         body: JSON.stringify({ to: jid || `${phone}@s.whatsapp.net`, text: text.trim() }),
       });
       const data = await resp.json();

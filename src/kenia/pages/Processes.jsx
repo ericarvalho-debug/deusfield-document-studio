@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDataChanged } from "@/kenia/lib/use-data-changed";
 import { api } from "@/kenia/lib/api";
 import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
@@ -19,6 +20,7 @@ export default function Processes() {
     status: "Em Andamento", description: "", next_hearing: "",
   });
 
+  useDataChanged(() => { load(); });
   useEffect(() => { load(); }, []);
   const load = async () => {
     try {
