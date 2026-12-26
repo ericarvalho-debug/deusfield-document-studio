@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import avatarImg from "@/assets/secretary-avatar.png";
 import KeniaCallButton from "@/kenia/components/KeniaCallButton";
@@ -20,6 +21,7 @@ export default function VirtualSecretaryAvatar() {
   const [bubble, setBubble] = useState("");
   const [pos, setPos] = useState({ x: 20, y: 20 }); // bottom-right offsets
   const timerRef = useRef(null);
+  useLocation(); // atualiza a visibilidade ao trocar de página
 
   const speak = (_text) => {
     // Mensagens da atendente virtual de voz desativadas a pedido do usuário.
@@ -61,7 +63,10 @@ export default function VirtualSecretaryAvatar() {
 
   return (
     <div
-      className="fixed z-40 pointer-events-none select-none transition-all duration-700 ease-in-out"
+      className={`fixed z-40 pointer-events-none select-none transition-all duration-700 ease-in-out ${
+        // No celular estes botões cobriam o formulário do Treinamento Jurídico.
+        window.location.pathname === "/app/legal-training" ? "hidden lg:block" : ""
+      }`}
       style={{ right: pos.x, bottom: pos.y + 90 }}
       aria-live="polite"
     >

@@ -1665,26 +1665,26 @@ function LegalTraining() {
           <div className="lg:h-full flex flex-col gap-2">
 
       {/* Stats bar - compact */}
-      <div className="flex gap-2 shrink-0">
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Scale className="w-3.5 h-3.5 text-gold-600" />
+      <div className="grid grid-cols-3 gap-2 shrink-0">
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Scale className="hidden lg:block w-3.5 h-3.5 text-gold-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Advogados</div>
-            <div className="text-xs font-bold ml-auto">{lawyerRate}% <span className="font-normal text-muted-foreground">({lawyerStats.total})</span></div>
+            <div className="text-xs font-bold lg:ml-auto">{lawyerRate}% <span className="font-normal text-muted-foreground">({lawyerStats.total})</span></div>
           </div>
         </Card>
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Star className="w-3.5 h-3.5 text-gold-600" />
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Star className="hidden lg:block w-3.5 h-3.5 text-gold-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Juízes</div>
-            <div className="text-xs font-bold ml-auto">{judgeRate}% <span className="font-normal text-muted-foreground">({judgeStats.total})</span></div>
+            <div className="text-xs font-bold lg:ml-auto">{judgeRate}% <span className="font-normal text-muted-foreground">({judgeStats.total})</span></div>
           </div>
         </Card>
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Sparkles className="hidden lg:block w-3.5 h-3.5 text-purple-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Loop</div>
-            <div className="text-xs font-bold ml-auto">
+            <div className="text-xs font-bold lg:ml-auto">
               {autoLoopProgress ? `${autoLoopProgress.score}/100` : autoLoopResults?.final_score ? `${autoLoopResults.final_score}/100 ✓` : "—"}
             </div>
           </div>
