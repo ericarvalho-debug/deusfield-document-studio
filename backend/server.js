@@ -1,8 +1,12 @@
+import "./key-boot.mjs";
 import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerTrainingRoute, isLoggedIn } from "./training-route.mjs";
-import { chatCompletion } from "./training-ai.bundle.mjs";
+import { chatCompletion, REALISM_PROMPT } from "./training-ai.bundle.mjs";
 import { createWaStore } from "./wa-store.mjs";
+import { transcribeAudio } from "./transcribe.mjs";
+import { registerAssistantRoute } from "./assistant-route.mjs";
+import { registerKeyRoute } from "./key-route.mjs";
 import { registerDocumentRoute } from "./document-route.mjs";
 import { registerAiBuilderRoutes } from "./ai-builder-handler.js";
 import {
@@ -108,113 +112,7 @@ async function callChatAiFunction({ message, history = [], sessionId = null, use
 }
 
 async function transcribeAudioBuffer(buffer, mimetype = "audio/ogg") {
-  const b64 = Buffer.from(buffer).toString("base64");
-
-  // Tentar edge function primeiro
-  if (SUPABASE_ANON_KEY) {
-    try {
-      const resp = await fetch(`${SUPABASE_URL}/functions/v1/transcribe-audio`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          apikey: SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({ audio_base64: b64, mime_type: mimetype }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && (data.text || data.transcript)) {
-        return data.text || data.transcript;
-      }
-      console.warn("[transcribe] Edge function falhou:", resp.status, JSON.stringify(data).slice(0, 200));
-    } catch (e) {
-      console.warn("[transcribe] Edge function erro:", e?.message);
-    }
-  }
-
-  // Fallback 1: Groq Whisper (gratuito, rápido)
-  const GROQ_KEY = process.env.GROQ_API_KEY || "";
-  if (GROQ_KEY) {
-    try {
-      const ext = mimetype.includes("ogg") || mimetype.includes("opus") ? "ogg"
-        : mimetype.includes("mp3") ? "mp3"
-        : mimetype.includes("wav") ? "wav"
-        : mimetype.includes("mp4") || mimetype.includes("m4a") ? "m4a"
-        : "webm";
-      const blob = new Blob([buffer], { type: mimetype });
-      const form = new FormData();
-      form.append("file", blob, `audio.${ext}`);
-      form.append("model", "whisper-large-v3");
-      form.append("language", "pt");
-      form.append("response_format", "json");
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
-      const resp = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${GROQ_KEY}` },
-        signal: controller.signal,
-        body: form,
-      });
-      clearTimeout(timeout);
-      if (resp.ok) {
-        const data = await resp.json();
-        const text = (data?.text || "").trim();
-        if (text) {
-          console.log("[transcribe] Groq Whisper OK:", text.slice(0, 80));
-          return text;
-        }
-      }
-      console.warn("[transcribe] Groq Whisper falhou:", resp.status);
-    } catch (e) {
-      console.warn("[transcribe] Groq Whisper erro:", e?.message);
-    }
-  }
-
-  // Fallback 2: Gemini direto no backend
-  const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
-  if (GEMINI_KEY) {
-    try {
-      const geminiMime = mimetype.includes("ogg") || mimetype.includes("opus") ? "audio/ogg"
-        : mimetype.includes("mp3") ? "audio/mp3"
-        : mimetype.includes("wav") ? "audio/wav"
-        : mimetype.includes("mp4") || mimetype.includes("m4a") ? "audio/mp4"
-        : "audio/webm";
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{
-              role: "user",
-              parts: [
-                { text: "Transcreva fielmente este áudio em português do Brasil. Retorne APENAS o texto transcrito, sem aspas, sem explicações." },
-                { inlineData: { mimeType: geminiMime, data: b64 } },
-              ],
-            }],
-            generationConfig: { maxOutputTokens: 1000 },
-          }),
-        },
-      );
-      clearTimeout(timeout);
-      if (resp.ok) {
-        const data = await resp.json();
-        const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (text) {
-          console.log("[transcribe] Gemini OK:", text.slice(0, 80));
-          return text;
-        }
-      }
-      console.warn("[transcribe] Gemini falhou:", resp.status);
-    } catch (e) {
-      console.warn("[transcribe] Gemini erro:", e?.message);
-    }
-  }
-
-  throw new Error("Todos os provedores de transcrição falharam");
+  return transcribeAudio(buffer, mimetype, { cloud: { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } });
 }
 
 // ---- Ponte para Ollama (via ngrok) usada pelo bot do Baileys ----
@@ -2450,7 +2348,7 @@ async function callAI(messagesPayload, options = {}) {
 // PIPELINE DE IMAGENS: Interpretador → Gerador → Avaliador → Melhorador
 // ──────────────────────────────────────────────────────────────────
 
-const MASTER_STYLE_PROMPT = `Ultra realistic photo, professional photography, 50mm lens, natural lighting, cinematic light, shallow depth of field, highly detailed, 8k resolution, real human anatomy, no text, no letters, no distortions, no blur, no artifacts, Rembrandt dramatic lighting, dark luxury palette with gold accents, Brazilian law office aesthetic`;
+const MASTER_STYLE_PROMPT = `${REALISM_PROMPT} Unless the scene asks otherwise, keep a refined Brazilian law office aesthetic with warm gold accents. No text or letters.`;
 
 async function llmCall(messages, maxTokens = 300) {
   if (!OPENROUTER_API_KEY) return null;
@@ -3423,6 +3321,7 @@ async function startSock() {
           console.error("TRANSCRIPTION ERROR:", e);
           recordAutoReply({ step: "audio_error", jid, error: e?.stack || e?.message || String(e) });
         }
+        if (!text) text = "[Áudio recebido sem transcrição. Peça ao cliente que repita ou escreva a mensagem.]";
       }
       // --- Download e armazenamento de documentos/imagens/vídeos ---
       if (!text && !fromMe) {
@@ -4713,6 +4612,8 @@ app.post("/api/chat/message", async (req, res) => {
 
 registerAiBuilderRoutes(app);
 registerTrainingRoute(app);
+registerAssistantRoute(app);
+registerKeyRoute(app);
 registerDocumentRoute(app);
 
 // ---- Webhook do Baileys Sidecar (recebe mensagens do WhatsApp) ----
@@ -4755,8 +4656,15 @@ const inFlightWebhookIds = new Map();
 async function processBaileysWebhook({ phone, jid, is_lid, name, text, message_id, timestamp, audio_base64, audio_mime, image_base64, image_caption }) {
   {
     text = String(text || "").trim();
-    if (!text && audio_base64) {
-      try { text = await withDeadline(() => transcribeAudioBuffer(Buffer.from(audio_base64, "base64"), audio_mime || "audio/ogg"), 35000, "transcription"); } catch (e) { console.warn("[webhook/baileys] transcription failed:", e?.message); }
+    if (audio_base64 && (!text || text === "[Áudio recebido]")) {
+      text = "";
+      try {
+        text = await withDeadline(() => transcribeAudioBuffer(Buffer.from(audio_base64, "base64"), audio_mime || "audio/ogg"), 60000, "transcription");
+        recordAutoReply({ step: "audio_transcribed", jid });
+      } catch (e) {
+        console.warn("[webhook/baileys] transcription failed:", e?.message);
+        recordAutoReply({ step: "audio_error", jid, error: e?.message || String(e) });
+      }
       if (!text) text = "[Áudio recebido sem transcrição. Peça ao cliente que repita ou escreva a mensagem.]";
     }
     if (!text && image_base64) text = image_caption || "[Imagem recebida. Peça ao cliente que descreva o documento; não invente o conteúdo da imagem.]";

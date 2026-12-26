@@ -11,6 +11,16 @@ var Deno = {
 };
 var cloud = { url: CLOUD_URL, key: CLOUD_KEY };
 
+// supabase/functions/_shared/realism.ts
+var REALISM_PROMPT = [
+  "Photorealistic photograph indistinguishable from a real one, taken by a professional photographer with a latest-generation DSLR or mirrorless camera and a real lens.",
+  "Natural authentic textures, physically correct lighting, reflections, transparencies and materials, soft shadows coherent with the light source, realistic depth of field, real-world imperfections, natural colors without artificial saturation.",
+  "Realistic cinematic natural light, balanced exposure, discreet natural HDR.",
+  "When people appear: natural skin with pores and small imperfections. Fabrics with real fibres and folds.",
+  "Professional composition, correct perspective and proportions, natural sharpness without over-processing.",
+  "Avoid any AI look: no plastic or waxy skin, no overly smooth surfaces, no 3D render, CGI, illustration or cartoon, no deformed faces or hands, no extra fingers, no artificial glow, no garbled text or watermark."
+].join(" ");
+
 // supabase/functions/_shared/llm.ts
 var LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY");
 var GEMINI_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -3249,6 +3259,7 @@ N\xC3O ESCREVA A SENTEN\xC7A FORA DO JSON.` },
   }
 });
 export {
+  REALISM_PROMPT,
   chatCompletion,
   cloud,
   handler

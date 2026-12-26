@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDataChanged } from "@/kenia/lib/use-data-changed";
 import { api } from "@/kenia/lib/api";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/kenia/components/ui/card";
@@ -61,6 +62,7 @@ export default function CRM() {
   const [syncing, setSyncing] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", case_type: "", description: "" });
 
+  useDataChanged(() => { load(); });
   useEffect(() => {
     api.get("/crm/stages")
       .then((r) => {

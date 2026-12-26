@@ -4,6 +4,8 @@ import { Mic, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/kenia/lib/api";
+import { invokeAssistant } from "@/kenia/lib/training-api";
+import { DATA_CHANGED, panelContext, runActions } from "@/kenia/lib/assistant-actions";
 import { loadKeniaPrompt, renderKeniaPrompt } from "@/kenia/lib/keniaPrompt";
 
 
@@ -649,6 +651,37 @@ export default function FloatingVoiceOrb() {
     return pools.find((c) => norm(c.name || c.client_name).includes(n)) || null;
   };
 
+  // Pesquisa na internet e alterações no painel. Devolve false se o servidor não respondeu.
+  const askAssistant = async (text) => {
+    setThinking(true);
+    setReply("");
+    try {
+      contextRef.current = null;
+      const [ctx, transactions] = await Promise.all([
+        loadClientContext().catch(() => ({})),
+        api.get("/finance/transactions").then((r) => r.data).catch(() => []),
+      ]);
+      const panel = { ...ctx, transactions };
+      const { data, error } = await invokeAssistant({ message: text, history: historyRef.current.slice(-6), context: panelContext(panel) });
+      if (error) { console.warn("[Kenia-Voice] assistente:", error.message); return false; }
+      const actions = data.actions || [];
+      const results = await runActions(actions, { api, db: supabase, data: panel, navigate, confirm: (m) => window.confirm(m) });
+      if (actions.some((a) => a.name !== "open_page")) {
+        contextRef.current = null;
+        window.dispatchEvent(new Event(DATA_CHANGED));
+      }
+      // Com ações, vale o que realmente aconteceu, não o que o modelo disse.
+      const answer = (results.length ? results.join(" ") : data.response) || "Não entendi. Pode repetir?";
+      historyRef.current.push({ role: "user", content: text }, { role: "assistant", content: answer });
+      const sources = (data.sources || []).map((s) => s.title).filter(Boolean).join(", ");
+      setReply(sources ? `${answer}\nFontes: ${sources}` : answer);
+      speak(answer);
+      return true;
+    } finally {
+      setThinking(false);
+    }
+  };
+
   const askOllama = async (text) => {
     setThinking(true);
     setReply("");
@@ -1095,7 +1128,7 @@ Depois daquele dia, Chapeuzinho aprendeu a não se desviar do caminho e a ter cu
     setYtVideoId(""); setYtIds([]); setYtIdx(0); setYtQuery("");
   };
 
-  const handleCommand = (text) => {
+  const handleCommand = async (text) => {
     if (!text?.trim()) return;
     const woke = hasWakeWord(text);
     const commandText = woke ? stripWake(text) : String(text || "").trim();
@@ -1133,6 +1166,9 @@ Depois daquele dia, Chapeuzinho aprendeu a não se desviar do caminho e a ter cu
       const q = (ytMatch ? ytMatch[1] : (musicOnly ? musicOnly[1] : effectiveText)).replace(/youtube/gi, "").replace(/\b(toca|tocar|toque|coloca|colocar|coloque|p[oõ]e|reproduz|m[uú]sica|som|v[ií]deo|can[cç][aã]o|playlist|clipe)\b/gi, "").trim();
       if (q) { userMinimizedRef.current = false; setOpen(true); playYouTube(q); return; }
     }
+    // Pedidos de pesquisa ou alteração vão primeiro para a assistente; sem ela, seguem os comandos locais.
+    const wantsAssistant = /\b(pesquis\w*|internet|google|exclu\w*|apag\w*|delet\w*|cancel\w*|alter\w*|mud[ae]\w*|troc\w*|remarc\w*|reagend\w*|adi[ae]\w*|conclu\w*|cadastr\w*|adicion\w*|lan[cç]\w*|registr\w*|agend[ae]r?|marc[ae]r?|marque)\b/i.test(lower);
+    if (wantsAssistant && await askAssistant(effectiveText)) return;
     // Enviar mensagem no WhatsApp: "enviar/mandar mensagem/whatsapp para [nome] dizendo/falando/: [texto]"
     const waMatch = effectiveText.match(/\b(?:enviar|mandar|envie|mande)\s+(?:uma\s+)?(?:mensagem|whats?app|zap)\s+(?:para|pro|pra|ao|a|o)\s+(.+?)\s+(?:dizendo|falando|com\s+a\s+mensagem|que|:)\s+(.+)/i);
     if (waMatch) { sendWhatsAppTo(waMatch[1].trim(), waMatch[2].trim()); return; }
@@ -1172,7 +1208,8 @@ Depois daquele dia, Chapeuzinho aprendeu a não se desviar do caminho e a ter cu
       setOpen(false);
       return;
     }
-    // Caso geral: pergunta ao assistente (Ollama via chat-ai)
+    // Caso geral: assistente no backend; se indisponível, chat-ai na nuvem.
+    if (!wantsAssistant && !isCreativeVoiceRequest(effectiveText) && await askAssistant(effectiveText)) return;
     askOllama(effectiveText);
   };
 
