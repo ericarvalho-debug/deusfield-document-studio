@@ -17,7 +17,7 @@ async function invokeBackend(path, body) {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.session?.access_token || ""}` },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(150000),
+      signal: AbortSignal.timeout(/^auto_train/.test(body?.action || "") ? 295000 : 150000),
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) return { data: null, error: new Error(data?.error || `Serviço de IA indisponível (${response.status})`) };
