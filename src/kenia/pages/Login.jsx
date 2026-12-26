@@ -58,10 +58,10 @@ function DailyPromise() {
   );
 }
 
-const HERO_IMG =
-  "/assets/escritorio-hero.jpg";
-const LOGO_IMG =
-  "/images/kenia-garcia/logo-kg.png";
+const HERO_IMG = "/images/kenia-garcia/dra-kenia-retrato.webp";
+const HERO_WIDE_IMG = "/images/kenia-garcia/dra-kenia-sobre.webp";
+const LOGO_IMG = "/images/kenia-garcia/logo-kg.png";
+const WHATSAPP_URL = `https://wa.me/5564999881043?text=${encodeURIComponent("Olá, gostaria de agendar uma consulta.")}`;
 
 export default function Login() {
   const navigate = useNavigate();
@@ -183,99 +183,57 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-background flex" data-testid="login-page">
-      {/* Hero — with Dra. Kênia image */}
-      <div
-        className="relative z-10 max-w-7xl mx-auto px-6 md:px-12 lg:px-16"
-      >
-        <div class="-mx-6 md:-mx-12 lg:-mx-16 mb-10 overflow-hidden bg-brown-dark xl:hidden">
-          <div class="relative h-[520px] md:h-[640px] lg:h-[720px]">
-            <img
-              src={HERO_IMG}
-              alt="Dra. Kênia Garcia - Advogada"
-              className="w-full h-full object-cover object-[center_10%] brightness-110 md:object-[center_15%] lg:object-[center_12%]"
-              loading="eager"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-brown-dark/65 via-transparent to-transparent"></div>
-          </div>
+      {/* Foto da Dra. Kênia — coluna fixa em telas grandes */}
+      <aside className="hidden lg:block sticky top-0 h-screen w-[46%] shrink-0 overflow-hidden bg-nude-900">
+        <img
+          src={HERO_IMG}
+          alt="Dra. Kênia Garcia, advogada"
+          className="absolute inset-0 w-full h-full object-cover object-top"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-10 xl:p-14">
+          <h2 className="font-serif text-4xl xl:text-5xl leading-tight text-white">
+            Justiça com fé, acolhimento e propósito.
+          </h2>
+          <p className="mt-4 max-w-lg text-sm xl:text-base leading-relaxed text-white/80">
+            Mais de 15 anos em Família e Sucessões, Previdenciário e Bancário. Atendimento em todo o Brasil.
+          </p>
+          <a
+            href={WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-gold-500 to-gold-600 px-6 py-3 text-sm font-medium text-white hover:from-gold-600 hover:to-gold-700"
+          >
+            Falar com especialista
+            <ArrowRight className="w-4 h-4" />
+          </a>
         </div>
-        <div className="flex items-start xl:min-h-screen xl:items-center">
-          <div className="max-w-xl">
-            <h1 className="font-heading text-5xl md:text-6xl lg:text-7xl font-light text-cream leading-tight mb-6">
-              Justice with <em className="italic text-gold-gradient not-italic">faith</em>,
-              <br />
-              <span className="text-gold-gradient">compassion</span>
-              and <span className="text-gold-gradient underline decoration-1 underline-offset-8">purpose</span>.
-            </h1>
-            <p className="text-cream-muted text-lg md:text-xl max-w-lg mb-10 leading-relaxed font-light">
-              +15 years of experience in Family & Estate Law, Social Security and Banking Law. Personalized service throughout Brazil.
-            </p>
-            <a
-              href="https://wa.me/5564999881043?text=Hello%2C%20I%20would%20like%20to%20schedule%20a%20consultation."
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-[#8b6914] to-[#e8d090] text-primary-foreground font-medium rounded-sm hover:from-[#7a5c10] hover:to-[#d4bc7c] transition-all duration-300 tracking-wide text-sm cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                className="lucide lucide-message-circle"
-              >
-                <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>
-              </svg>
-              TALK TO A SPECIALIST
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                className="lucide lucide-arrow-right"
-              >
-                <path d="M5 12h14"></path>
-                <path d="m12 5 7 7-7 7"></path>
-              </svg>
-            </a>
-          </div>
-        </div>
-      </div>
+      </aside>
 
       {/* Form side — cream paper */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12 paper-grain">
+      <div className="flex-1 min-w-0 flex items-center justify-center p-6 lg:p-12 paper-grain">
         <div className="w-full max-w-md animate-fade-up">
-          <div className="lg:hidden mb-8 flex items-center gap-3">
+          <img
+            src={HERO_WIDE_IMG}
+            alt="Dra. Kênia Garcia, advogada"
+            className="lg:hidden mb-6 h-48 w-full rounded-xl object-cover object-top"
+          />
+
+          <div className="mb-6">
             <img
               src={LOGO_IMG}
               alt="Kênia Garcia Advocacia"
-              className="w-12 h-12 rounded-md object-cover ring-1 ring-gold-300/40"
-              data-testid="login-logo-mobile"
+              className="mb-4 h-16 w-auto"
+              data-testid="login-logo"
             />
-            <span className="font-serif text-2xl text-nude-900">Kênia Garcia</span>
-          </div>
-
-          <div className="mb-8">
-            <div className="overline text-gold-600 mb-3">Acesso ao painel</div>
+            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600 mb-2">Acesso ao painel</div>
             <h1 className="font-serif text-4xl text-nude-900 leading-tight">
               Boa volta<span className="text-gold-500">.</span>
             </h1>
-            <p className="text-sm text-nude-500 mt-2 font-sans-body">
+            <p className="text-sm text-nude-600 mt-2 font-sans-body">
               Seu estúdio jurídico inteligente te aguarda.
             </p>
           </div>
-
-          <BibleVerseBox />
-
-          <DailyPromise />
 
           <Card className="p-8 border-nude-200 shadow-sm shadow-nude-900/5 bg-card">
             <Tabs value={authTab} onValueChange={(value) => { setAuthTab(value); setAuthError(""); }}>
@@ -441,6 +399,11 @@ export default function Login() {
               </TabsContent>
             </Tabs>
           </Card>
+
+          <div className="mt-8">
+            <BibleVerseBox />
+            <DailyPromise />
+          </div>
         </div>
       </div>
     </div>
