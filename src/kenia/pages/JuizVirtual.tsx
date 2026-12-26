@@ -133,8 +133,6 @@ export default function JuizVirtual() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [requestError, setRequestError] = useState<string | null>(null);
-  const sendingRef = useRef(false);
   const [configOpen, setConfigOpen] = useState(false);
   const [model, setModel] = useState<string>(() => {
     const stored = localStorage.getItem("juiz_model") || "";
@@ -217,9 +215,7 @@ export default function JuizVirtual() {
 
   const send = async () => {
     const text = input.trim();
-    if ((!text && attachments.length === 0) || loading || sendingRef.current || actionInFlight.current) return;
-    sendingRef.current = true;
-    setRequestError(null);
+    if ((!text && attachments.length === 0) || loading || actionInFlight.current) return;
     const userMsg: Msg = { role: "user", content: text, attachments: attachments.length ? attachments : undefined };
     const next: Msg[] = [...messages, userMsg, { role: "assistant", content: "" }];
     setMessages(next);
@@ -267,19 +263,13 @@ export default function JuizVirtual() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       toast.error(msg);
-      setRequestError(msg);
-      if (!streamingContentRef.current.trim()) {
-        setInput(text);
-        setAttachments(userMsg.attachments || []);
-      }
       setMessages((prev) => {
-        if (!streamingContentRef.current.trim()) return prev.slice(0, -2);
+        if (!streamingContentRef.current.trim()) return prev.slice(0, -1);
         const copy = [...prev];
         copy[copy.length - 1] = { role: "assistant", content: `${streamingContentRef.current}\n\n> Resposta interrompida: ${msg}` };
         return copy;
       });
     } finally {
-      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -292,8 +282,7 @@ export default function JuizVirtual() {
   }, [showImprovedSentence, showImprovedPrompt, improvedSentence, improvedPromptData]);
 
   const runJudgeAction = async (action: JudgeAction, index: number) => {
-    if (loading || sendingRef.current || actionInFlight.current) return;
-    setRequestError(null);
+    if (loading || actionInFlight.current) return;
     actionInFlight.current = true;
     setActiveAction({ index, action });
     const prompt = action === "improve_prompt";
@@ -310,9 +299,7 @@ export default function JuizVirtual() {
       else { setImprovedSentence(result.corrected_response); setShowImprovedSentence(true); }
       toast.success(prompt ? "Prompt melhorado gerado!" : "Sentença melhorada gerada!");
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      toast.error(message);
-      setRequestError(message);
+      toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       actionInFlight.current = false; setActiveAction(null);
       setImprovingPrompt(false); setImprovingSentence(false);
@@ -657,13 +644,6 @@ export default function JuizVirtual() {
         onChange={(e) => handleFiles(e.target.files)}
       />
 
-      {requestError && (
-        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          {requestError}
-        </div>
-      )}
-      {loading && <p role="status" className="text-sm text-muted-foreground">O Juiz Virtual está analisando o caso. Aguarde a conclusão.</p>}
-
       {/* Input row */}
       <div className="flex gap-2 items-end">
         <Button
@@ -677,7 +657,6 @@ export default function JuizVirtual() {
           <Paperclip className="h-5 w-5" />
         </Button>
         <Textarea
-          aria-label="Caso jurídico"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
