@@ -420,6 +420,8 @@ const corsOptions = {
 };
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
+// Anexos do Juiz (até 15 MB) chegam em base64; este limite precisa vir antes do geral.
+app.use("/api/training-ai/chat", express.json({ limit: "25mb" }));
 app.use(express.json({ limit: "5mb" }));
 
 // ===== AUTH ENDPOINTS (para fallback do AuthContext) =====

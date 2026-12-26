@@ -45,3 +45,20 @@ test("limite do Gemini: tenta o modelo reserva e espera para repetir", async () 
     assert.deepEqual(models, ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash-lite"]);
   } finally { globalThis.fetch = real; }
 });
+
+test("anexos vão para o Gemini e nunca são ignorados por outro provedor", async () => {
+  const path = "/api/training-ai/chat";
+  const content = [{ type: "text", text: "leia" }, { type: "file", file: { filename: "a.pdf", file_data: "data:application/pdf;base64,QUJD" } }];
+  const chat = async () => ({ ok: true, provider: "groq", data: { choices: [{ message: { content: "inventado" } }] } });
+  const out = await call({ path, chat, body: { messages: [{ role: "user", content }] }, fetcher: async () => ({ ok: true }) }, { authorization: "Bearer ok" });
+  assert.equal(out.code, 502);
+
+  const { chatCompletion } = await import("../training-ai.bundle.mjs");
+  const real = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (_url, init) => { sent = JSON.parse(init.body); return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }); };
+  try {
+    await chatCompletion({ messages: [{ role: "user", content }] });
+    assert.deepEqual(sent.contents[0].parts[1], { inline_data: { mime_type: "application/pdf", data: "QUJD" } });
+  } finally { globalThis.fetch = real; }
+});

@@ -70,6 +70,13 @@ async function chatLovable(opts) {
 function messageToText(content) {
   return typeof content === "string" ? content : Array.isArray(content) ? content.map((p) => p?.text || p?.content || "").filter(Boolean).join("\n") : String(content || "");
 }
+function attachmentParts(content) {
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((p) => {
+    const match = /^data:([^;,]+);base64,(.+)$/s.exec(p?.image_url?.url || p?.file?.file_data || "");
+    return match ? [{ inline_data: { mime_type: match[1], data: match[2] } }] : [];
+  });
+}
 var LOVABLE_CHAT_MODELS = /* @__PURE__ */ new Set([
   "google/gemini-3-flash-preview",
   "google/gemini-3.1-flash-lite",
@@ -108,7 +115,7 @@ function messagesToGeminiContents(messages) {
     }
     contents.push({
       role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text }]
+      parts: [{ text }, ...attachmentParts(m.content)]
     });
   }
   return { system: system.join("\n\n"), contents };
