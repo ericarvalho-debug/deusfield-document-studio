@@ -1635,13 +1635,13 @@ function LegalTraining() {
   const filteredCases = useMemo(() => realCases.filter((c) => c.area === area && c.difficulty === difficulty), [realCases, area, difficulty]);
 
   return (
-    <div className="p-2 sm:p-3 lg:p-4 h-[calc(100dvh-env(safe-area-inset-top)-3.5rem)] flex flex-col gap-2 sm:gap-3 lg:gap-4 min-h-0 pb-safe">
-      <Tabs value={activeSection} onValueChange={setActiveSection} className="h-full flex flex-col min-h-0">
-        <div className="flex items-center justify-between shrink-0">
-          <TabsList>
-            <TabsTrigger value="treinamento"><GraduationCap className="w-3 h-3 mr-1" /> Treinamento</TabsTrigger>
-            <TabsTrigger value="conversas"><Phone className="w-3 h-3 mr-1" /> Conversas WhatsApp</TabsTrigger>
-            <TabsTrigger value="relatorios"><Scale className="w-3 h-3 mr-1" /> Relatórios do Juiz</TabsTrigger>
+    <div className="p-2 sm:p-3 lg:p-4 lg:h-[calc(100dvh-env(safe-area-inset-top)-3.5rem)] flex flex-col gap-2 sm:gap-3 lg:gap-4 min-h-0 pb-40 lg:pb-safe">
+      <Tabs value={activeSection} onValueChange={setActiveSection} className="lg:h-full flex flex-col min-h-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <TabsList className="h-auto w-full lg:w-auto">
+            <TabsTrigger value="treinamento" className="flex-1 whitespace-normal px-1 text-xs lg:whitespace-nowrap lg:px-3 lg:text-sm"><GraduationCap className="w-3 h-3 mr-1" /> Treinamento</TabsTrigger>
+            <TabsTrigger value="conversas" className="flex-1 whitespace-normal px-1 text-xs lg:whitespace-nowrap lg:px-3 lg:text-sm"><Phone className="w-3 h-3 mr-1" /> Conversas WhatsApp</TabsTrigger>
+            <TabsTrigger value="relatorios" className="flex-1 whitespace-normal px-1 text-xs lg:whitespace-nowrap lg:px-3 lg:text-sm"><Scale className="w-3 h-3 mr-1" /> Relatórios do Juiz</TabsTrigger>
           </TabsList>
           {activeSection === "treinamento" && currentSession && (
             <Button size="sm" variant="outline" onClick={resetSession}>
@@ -1651,7 +1651,7 @@ function LegalTraining() {
         </div>
 
         <TabsContent value="treinamento" className="flex-1 min-h-0 mt-2">
-          <div className="h-full flex flex-col gap-2">
+          <div className="lg:h-full flex flex-col gap-2">
 
       {/* Stats bar - compact */}
       <div className="flex gap-2 shrink-0">
@@ -2672,8 +2672,8 @@ function LegalTraining() {
         </div>
 
       {/* Mobile */}
-      <div className="flex-1 min-h-0 lg:hidden">
-        <Tabs value={currentSession ? "chat" : "config"} className="h-full flex flex-col min-h-0">
+      <div className="lg:hidden">
+        <Tabs value={currentSession ? "chat" : "config"} className="flex flex-col">
           <TabsList className="shrink-0 sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
             <TabsTrigger value="config"><BookOpen className="w-3 h-3 mr-1" /> Config</TabsTrigger>
             <TabsTrigger value="chat" disabled={!currentSession}><MessageSquare className="w-3 h-3 mr-1" /> Responder</TabsTrigger>
@@ -2943,7 +2943,7 @@ function LegalTraining() {
               </div>
             </ScrollArea>
           </TabsContent>
-          <TabsContent value="chat" className="flex-1 min-h-0 mt-2 flex flex-col overflow-hidden">
+          <TabsContent value="chat" className="h-[70dvh] shrink-0 mt-2 flex flex-col overflow-hidden">
             <ScrollArea className="flex-1 min-h-0 p-3">
                 <div className="space-y-3">
                   {currentSession?.messages.map((m, i) => {
@@ -3453,7 +3453,7 @@ function LegalTraining() {
         </div>
 
         {/* Mobile: Conversas */}
-        <div className="flex-1 min-h-0 lg:hidden flex flex-col">
+        <div className="h-[70dvh] shrink-0 lg:h-auto lg:hidden flex flex-col">
           <Tabs value={waMobileTab} onValueChange={setWaMobileTab} className="h-full flex flex-col min-h-0">
             <TabsList className="shrink-0 sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
               <TabsTrigger value="contatos"><Phone className="w-3 h-3 mr-1" /> Contatos</TabsTrigger>
@@ -3582,7 +3582,7 @@ function LegalTraining() {
       </TabsContent>
 
       <TabsContent value="relatorios" className="flex-1 min-h-0 mt-2">
-        <div className="h-full grid grid-cols-[320px_1fr] gap-3 overflow-hidden">
+        <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[320px_1fr] lg:overflow-hidden">
           <div className="flex flex-col border border-border rounded-xl bg-card overflow-hidden">
             <div className="p-3 border-b border-border flex items-center justify-between">
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -3637,11 +3637,11 @@ function LegalTraining() {
             </ScrollArea>
           </div>
 
-          <div className="flex-1 flex flex-col border border-border rounded-xl bg-card overflow-hidden">
+          <div className="flex-1 flex flex-col min-w-0 min-h-[60dvh] lg:min-h-0 border border-border rounded-xl bg-card overflow-hidden">
             {selectedReport ? (
               <>
-                <div className="p-3 border-b border-border flex items-center justify-between shrink-0">
-                  <div>
+                <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="min-w-0">
                     <h2 className="text-sm font-semibold">{selectedReport.titulo}</h2>
                     <p className="text-[10px] text-muted-foreground">
                       {selectedReport.client_name} · {selectedReport.area_juridica} ·{" "}
@@ -3774,7 +3774,7 @@ function LegalTraining() {
         {/* Notes Panel */}
         {showNotesPanel && (
           <div
-            className="absolute bottom-16 right-0 w-96 lg:w-[400px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-fade-up"
+            className="absolute bottom-16 right-0 w-[calc(100vw-2rem)] sm:w-96 lg:w-[400px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-fade-up"
             style={{ boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}
           >
             {/* Header */}
