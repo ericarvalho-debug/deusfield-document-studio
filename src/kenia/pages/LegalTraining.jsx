@@ -6,7 +6,7 @@ import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
 import { Input } from "@/kenia/components/ui/input";
 import { Badge } from "@/kenia/components/ui/badge";
-import { ScrollArea } from "@/kenia/components/ui/scroll-area";
+import { ScrollArea as BaseScrollArea } from "@/kenia/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/kenia/components/ui/tabs";
 import {
   Send, Loader2, GraduationCap, Scale, MessageSquare,
@@ -40,6 +40,17 @@ const invokeTrainingAI = async (name, options) => {
   }
   return invokeTraining({ body });
 };
+
+// O Radix envolve o conteúdo em uma "tabela" que cresce com textos longos (links, números de processo)
+// e corta o lado direito no celular. Como bloco, o texto quebra dentro da largura da tela.
+function ScrollArea({ className = "", ...props }) {
+  return (
+    <BaseScrollArea
+      className={`[&_[data-radix-scroll-area-viewport]>div]:!block [overflow-wrap:anywhere] ${className}`}
+      {...props}
+    />
+  );
+}
 
 const STORAGE_KEY = "legal-training:state";
 
