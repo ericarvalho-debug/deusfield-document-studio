@@ -1,5 +1,4 @@
 import { readChatSse } from "./chat-stream";
-import { judgeHttpError } from "./judge-errors";
 import { JUDGE_BASE_PROMPT, AREA_PROMPTS } from "../../../supabase/functions/_shared/judge_prompt";
 
 type Message = { role: string; content: string; attachments?: { kind: string; dataUrl: string; name: string }[] };
@@ -30,8 +29,9 @@ export async function requestJudgeAction(options: {
   const response = await fetcher(`${options.baseUrl.replace(/\/+$/, "")}/functions/v1/multi-model-chat`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: options.authorization, apikey: options.apiKey },
     body: JSON.stringify({ messages: [...messages, { role: "user", content: instruction }], model: options.model, system, cloudOnly: true }),
+    signal: AbortSignal.timeout(150000),
   });
-  if (!response.ok) throw await judgeHttpError(response);
+  if (!response.ok) throw new Error(`Falha ao consultar IA (${response.status}): ${await response.text()}`);
   let raw: string;
   if (response.headers.get("content-type")?.includes("application/json")) {
     const data = await response.json();
