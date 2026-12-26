@@ -42,8 +42,10 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_JUDGE_MODEL, requestJudgeReply, resolveJudgeModel } from "../lib/judge-response";
 import { requestJudgeAction, type JudgeAction } from "../lib/judge-actions";
+import { withBackendFallback } from "../lib/ai-fallback";
 
 const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const aiFetch = withBackendFallback(() => toast.info("Modelo da nuvem indisponível: respondido pelo Gemini.", { id: "ia-reserva" }));
 
 type Attachment = { name: string; mime: string; dataUrl: string; kind: "image" | "pdf" };
 type Msg = { role: "user" | "assistant"; content: string; attachments?: Attachment[] };
@@ -255,7 +257,7 @@ export default function JuizVirtual() {
           lastUpdate = 0;
           setMessages((prev) => { const copy = [...prev]; copy[copy.length - 1] = { role: "assistant", content: "" }; return copy; });
         },
-      });
+      }, aiFetch);
       // Final update with complete content
       setMessages((prev) => {
         const copy = [...prev];
@@ -303,7 +305,7 @@ export default function JuizVirtual() {
         baseUrl: import.meta.env.VITE_SUPABASE_URL, apiKey: ANON,
         authorization: `Bearer ${data.session?.access_token || ANON}`,
         model, area, action, messages, index,
-      });
+      }, aiFetch);
       if (prompt) { setImprovedPromptData(result); setShowImprovedPrompt(true); }
       else { setImprovedSentence(result.corrected_response); setShowImprovedSentence(true); }
       toast.success(prompt ? "Prompt melhorado gerado!" : "Sentença melhorada gerada!");

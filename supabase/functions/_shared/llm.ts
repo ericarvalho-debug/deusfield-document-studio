@@ -446,6 +446,15 @@ function messageToText(content: any) {
       : String(content || "");
 }
 
+// Imagens e PDFs em data URL: só o Gemini direto os recebe.
+function attachmentParts(content: any) {
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((p: any) => {
+    const match = /^data:([^;,]+);base64,(.+)$/s.exec(p?.image_url?.url || p?.file?.file_data || "");
+    return match ? [{ inline_data: { mime_type: match[1], data: match[2] } }] : [];
+  });
+}
+
 function extractResponsesText(data: any) {
   if (typeof data?.output_text === "string") return data.output_text;
   const parts: string[] = [];
@@ -498,7 +507,7 @@ function messagesToGeminiContents(messages: ChatMessage[]) {
     if (m.role === "system") { system.push(text); continue; }
     contents.push({
       role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text }],
+      parts: [{ text }, ...attachmentParts(m.content)],
     });
   }
   return { system: system.join("\n\n"), contents };
