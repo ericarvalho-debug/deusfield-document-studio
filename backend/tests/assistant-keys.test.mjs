@@ -1,3 +1,4 @@
+import { lowProviders } from "../key-route.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createKeyPool, rotatingFetch } from "../key-pool.mjs";
@@ -55,4 +56,11 @@ test("assistente: pesquisa na internet não recebe as funções do painel", asyn
   const result = await runAssistant({ message: "pesquise o salário mínimo" }, { fetcher, key: "k" });
   assert.deepEqual(result, { response: "O valor é X.", sources: [], actions: [] });
   assert.deepEqual(bodies[1].tools, [{ google_search: {} }]);
+});
+
+test("avisa só quando uma chave esgotou e resta no máximo uma", () => {
+  const provider = (...status) => ({ label: "Gemini", keys: status.map((s) => ({ status: s })) });
+  assert.deepEqual(lowProviders([provider("em_uso")]), []);
+  assert.deepEqual(lowProviders([provider("esgotada", "em_uso", "reserva")]), []);
+  assert.deepEqual(lowProviders([provider("esgotada", "em_uso")]), [{ label: "Gemini", available: 1 }]);
 });

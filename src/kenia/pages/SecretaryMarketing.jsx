@@ -236,6 +236,7 @@ export default function SecretaryMarketing() {
       clearInterval(progressInterval);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
+      if (!data.stats?.total) throw new Error("a IA não respondeu (limite de uso ou chave sem saldo). Confira em Chaves de IA.");
       if (data.improved_prompt && data.improved_prompt !== currentPrompt) {
         saveChatConfig({ prompt: data.improved_prompt });
       }
@@ -261,6 +262,7 @@ export default function SecretaryMarketing() {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
+      if (!data.iterations?.some((i) => i.total > 0)) throw new Error("a IA não respondeu (limite de uso ou chave sem saldo). Confira em Chaves de IA.");
       setAutoLoopResults(data);
       const finalScore = data.final_score || 0;
       const totalImprovement = data.total_improvement || 0;
@@ -276,6 +278,7 @@ export default function SecretaryMarketing() {
       toast.success(`Loop concluído! Score final: ${finalScore}/100 (+${totalImprovement}%)${data.final_prompt ? "\nPrompt atualizado e salvo!" : ""}`);
     } catch (e) {
       toast.error("Erro no loop: " + (e?.message || e));
+      setAutoLoopProgress(null);
     } finally {
       setAutoLoopTraining(false);
     }

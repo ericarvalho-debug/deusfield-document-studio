@@ -6,7 +6,7 @@ import { Card } from "@/kenia/components/ui/card";
 import { Button } from "@/kenia/components/ui/button";
 import { Input } from "@/kenia/components/ui/input";
 import { Badge } from "@/kenia/components/ui/badge";
-import { ScrollArea } from "@/kenia/components/ui/scroll-area";
+import { ScrollArea as BaseScrollArea } from "@/kenia/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/kenia/components/ui/tabs";
 import {
   Send, Loader2, GraduationCap, Scale, MessageSquare,
@@ -40,6 +40,17 @@ const invokeTrainingAI = async (name, options) => {
   }
   return invokeTraining({ body });
 };
+
+// O Radix envolve o conteúdo em uma "tabela" que cresce com textos longos (links, números de processo)
+// e corta o lado direito no celular. Como bloco, o texto quebra dentro da largura da tela.
+function ScrollArea({ className = "", ...props }) {
+  return (
+    <BaseScrollArea
+      className={`[&_[data-radix-scroll-area-viewport]>div]:!block [overflow-wrap:anywhere] ${className}`}
+      {...props}
+    />
+  );
+}
 
 const STORAGE_KEY = "legal-training:state";
 
@@ -1654,26 +1665,26 @@ function LegalTraining() {
           <div className="lg:h-full flex flex-col gap-2">
 
       {/* Stats bar - compact */}
-      <div className="flex gap-2 shrink-0">
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Scale className="w-3.5 h-3.5 text-gold-600" />
+      <div className="grid grid-cols-3 gap-2 shrink-0">
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Scale className="hidden lg:block w-3.5 h-3.5 text-gold-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Advogados</div>
-            <div className="text-xs font-bold ml-auto">{lawyerRate}% <span className="font-normal text-muted-foreground">({lawyerStats.total})</span></div>
+            <div className="text-xs font-bold lg:ml-auto">{lawyerRate}% <span className="font-normal text-muted-foreground">({lawyerStats.total})</span></div>
           </div>
         </Card>
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Star className="w-3.5 h-3.5 text-gold-600" />
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Star className="hidden lg:block w-3.5 h-3.5 text-gold-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Juízes</div>
-            <div className="text-xs font-bold ml-auto">{judgeRate}% <span className="font-normal text-muted-foreground">({judgeStats.total})</span></div>
+            <div className="text-xs font-bold lg:ml-auto">{judgeRate}% <span className="font-normal text-muted-foreground">({judgeStats.total})</span></div>
           </div>
         </Card>
-        <Card className="flex-1 px-2 py-1">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+        <Card className="min-w-0 px-2 py-1">
+          <div className="flex flex-col items-center lg:flex-row lg:gap-2">
+            <Sparkles className="hidden lg:block w-3.5 h-3.5 text-purple-600" />
             <div className="text-[10px] text-muted-foreground uppercase">Loop</div>
-            <div className="text-xs font-bold ml-auto">
+            <div className="text-xs font-bold lg:ml-auto">
               {autoLoopProgress ? `${autoLoopProgress.score}/100` : autoLoopResults?.final_score ? `${autoLoopResults.final_score}/100 ✓` : "—"}
             </div>
           </div>
@@ -2678,7 +2689,7 @@ function LegalTraining() {
             <TabsTrigger value="config"><BookOpen className="w-3 h-3 mr-1" /> Config</TabsTrigger>
             <TabsTrigger value="chat" disabled={!currentSession}><MessageSquare className="w-3 h-3 mr-1" /> Responder</TabsTrigger>
           </TabsList>
-          <TabsContent value="config" className="flex-1 min-h-0 mt-2 flex flex-col overflow-hidden">
+          <TabsContent value="config" className="flex-1 min-h-0 mt-2 flex flex-col overflow-hidden data-[state=inactive]:hidden">
             <ScrollArea className="flex-1 min-h-0 p-3">
               <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-2">
@@ -2943,7 +2954,7 @@ function LegalTraining() {
               </div>
             </ScrollArea>
           </TabsContent>
-          <TabsContent value="chat" className="h-[70dvh] shrink-0 mt-2 flex flex-col overflow-hidden">
+          <TabsContent value="chat" className="mt-2 flex flex-col data-[state=inactive]:hidden">
             <ScrollArea className="flex-1 min-h-0 p-3">
                 <div className="space-y-3">
                   {currentSession?.messages.map((m, i) => {
@@ -3170,7 +3181,7 @@ function LegalTraining() {
       </div>
       </TabsContent>
 
-      <TabsContent value="conversas" className="flex-1 min-h-0 mt-2 flex flex-col">
+      <TabsContent value="conversas" className="flex-1 min-h-0 mt-2 flex flex-col data-[state=inactive]:hidden">
         <div className="h-full max-lg:hidden grid grid-cols-[220px_1fr_240px] gap-3 overflow-hidden">
           {/* Col 1: Conversations list */}
           <div className="flex flex-col border border-border rounded-xl bg-card overflow-hidden">
@@ -3453,7 +3464,7 @@ function LegalTraining() {
         </div>
 
         {/* Mobile: Conversas */}
-        <div className="h-[70dvh] shrink-0 lg:h-auto lg:hidden flex flex-col">
+        <div className="lg:hidden flex flex-col">
           <Tabs value={waMobileTab} onValueChange={setWaMobileTab} className="h-full flex flex-col min-h-0">
             <TabsList className="shrink-0 sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
               <TabsTrigger value="contatos"><Phone className="w-3 h-3 mr-1" /> Contatos</TabsTrigger>
