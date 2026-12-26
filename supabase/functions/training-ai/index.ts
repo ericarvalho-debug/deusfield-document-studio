@@ -1661,22 +1661,27 @@ Responda APENAS com o prompt melhorado, sem explicações extras.` },
     } else if (action === "auto_simulate") {
       // Simulação automática: gera cenários realistas e responde com melhor estratégia
       const customPrompt: string = String(body.custom_prompt ?? "").trim();
-      const numScenarios: number = Math.min(Number(body.num_scenarios ?? 3), 4);
+      const numScenarios: number = Math.min(Number(body.num_scenarios ?? 3), 5);
 
       const scenarios = [
         { client_message: "Oi, tudo bem? Preciso de ajuda com um problema trabalhista", strategy: "saudacao", area: "trabalhista" },
         { client_message: "Minha empresa não pagou as horas extras, o que posso fazer?", strategy: "identificacao_dor", area: "trabalhista" },
         { client_message: "Estou com medo de perder meu emprego depois de 10 anos", strategy: "urgencia_etica", area: "trabalhista" },
         { client_message: "Preciso de um advogado mas não tenho dinheiro agora", strategy: "tratamento_objecao", area: "civel" },
+        { client_message: "O banco negativou meu nome por uma dívida que eu já paguei", strategy: "fechamento", area: "consumidor" },
       ];
 
       const selectedScenarios = scenarios.slice(0, numScenarios);
       const results: Array<Record<string, unknown>> = [];
       let totalScore = 0;
+      let scored = 0;
 
-      for (const sc of selectedScenarios) {
+      // Em paralelo, para os 5 cenários terminarem dentro do tempo de espera da tela.
+      await Promise.all(selectedScenarios.map(async (sc) => {
         try {
-          const systemPromptBase = customPrompt || (mode === "secretary" ? SECRETARY_STRATEGY_PROMPT : LAWYER_PRODUCTION_PROMPT);
+          const systemPromptBase = customPrompt || (mode === "secretary"
+            ? "Você é a secretária jurídica da Dra. Kênia Garcia Advocacia e responde clientes no WhatsApp, em português. Responda só com a mensagem para o cliente."
+            : LAWYER_PRODUCTION_PROMPT);
           const clientNames = ["Maria", "João", "Ana", "Carlos", "Fernanda", "Roberto", "Patrícia", "Lucas"];
           const clientName = clientNames[Math.floor(Math.random() * clientNames.length)];
           const areaLabel = sc.area.charAt(0).toUpperCase() + sc.area.slice(1);
@@ -1690,8 +1695,21 @@ Responda APENAS com o prompt melhorado, sem explicações extras.` },
             temperature: 0.7, maxTokens: 1200,
           });
 
-          if (!simResult.ok) continue;
+          if (!simResult.ok) return;
           const professionalResponse = simResult.data?.choices?.[0]?.message?.content || "";
+          if (!professionalResponse) return;
+
+          const evalResult = await aiChat({
+            messages: [
+              { role: "system", content: SECRETARY_EVALUATE_PROMPT },
+              { role: "user", content: `CENÁRIO:\nCliente diz: "${sc.client_message}"\n\nRESPOSTA:\n${professionalResponse}\n\nAvalie. Score 0-100.` },
+            ],
+            temperature: 0.3, maxTokens: 1200,
+          });
+          const ev = evalResult.ok ? parseJsonResponse(evalResult.data?.choices?.[0]?.message?.content || "") : null;
+          // Sem avaliação o cenário fica sem nota; não entra na média como zero.
+          const score = typeof ev?.score === "number" ? Math.min(100, Math.max(0, ev.score)) : null;
+          if (score !== null) { totalScore += score; scored++; }
 
           results.push({
             client_message: sc.client_message,
@@ -1699,13 +1717,25 @@ Responda APENAS com o prompt melhorado, sem explicações extras.` },
             area: sc.area,
             client_name: clientName,
             professional_response: professionalResponse,
-            evaluation: { score: 0, feedback: "Avaliação disponível ao analisar individualmente", strengths: [], weaknesses: [] },
-            score: 0,
+            evaluation: {
+              score,
+              feedback: String(ev?.feedback || "Não foi possível avaliar este cenário."),
+              strengths: Array.isArray(ev?.strengths) ? ev.strengths : [],
+              weaknesses: Array.isArray(ev?.weaknesses) ? ev.weaknesses : [],
+            },
+            score,
           });
-        } catch (e) { /* skip */ }
+        } catch (e) { console.warn("[training-ai] auto_simulate:", e); }
+      }));
+
+      if (!results.length) {
+        return new Response(
+          JSON.stringify({ error: "A IA não respondeu (limite de uso ou chave sem saldo). Confira em Chaves de IA." }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
       }
 
-      const avgScore = results.length > 0 ? Math.round(totalScore / results.length) : 0;
+      const avgScore = scored > 0 ? Math.round(totalScore / scored) : 0;
 
       console.log(`[training-ai] auto_simulate: ${results.length} scenarios, avg score: ${avgScore}`);
 
