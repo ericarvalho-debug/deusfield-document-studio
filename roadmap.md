@@ -1,5 +1,10 @@
 # Trabalho atual
 
+## Pedidos em andamento
+- [ ] Painel do WhatsApp: status e QR Code pela nuvem, direto no Railway (painel, configuração inicial e teste).
+- [ ] Testar o raciocínio da secretária na nuvem.
+- [ ] Corrigir o Juiz Virtual (/app/juiz-virtual).
+
 ## Secretária do WhatsApp — Railway e nuvem
 
 - [ ] Integrar raciocínio lógico e perguntas gerais ao modelo da nuvem usado também pelo chat multimodelo.
