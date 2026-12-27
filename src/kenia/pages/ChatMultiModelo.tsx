@@ -5,7 +5,7 @@ import { ScrollArea } from "@/kenia/components/ui/scroll-area";
 import { Label } from "@/kenia/components/ui/label";
 import { toast } from "sonner";
 import { Send, Loader2, Bot, Trash2, Server, Sparkles, Brain, Zap, Cloud, Cpu } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { AI_CLOUD_URL, AI_CLOUD_ANON_KEY } from "../lib/ai-cloud";
 import { readChatSse } from "../lib/chat-stream";
 import { withBackendFallback } from "../lib/ai-fallback";
 
@@ -156,14 +156,9 @@ const DEFAULT_SYSTEM =
 const STORAGE_KEY = "kenia:chat-multi-modelo:v1";
 type ChatMessage = { role: string; content: string; streaming?: boolean };
 
-// Chave pública (anon) do projeto Supabase — pode ficar no frontend.
-const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || "https://uzzbgjwpfxokagrvmdoa.supabase.co";
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6emJnandwZnhva2FncnZtZG9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDk2NzgsImV4cCI6MjA5OTgyNTY3OH0.4lX8OydcmKTx_U2A0MvMCs1-ZBKpQUcKFjSFsNfBttc";
-
-const MULTI_MODEL_FN = `${SUPABASE_URL}/functions/v1/multi-model-chat`;
+// Nuvem de IA: projeto Supabase com as chaves de provedores configuradas
+// (a nuvem Lovable está sem chaves de IA — multi-model-chat responde 503).
+const MULTI_MODEL_FN = `${AI_CLOUD_URL}/functions/v1/multi-model-chat`;
 const aiFetch = withBackendFallback(() => toast.info("Modelo da nuvem indisponível: respondido pelo Gemini.", { id: "ia-reserva" }));
 
 // Ollama é opcional (só se houver um servidor público). Sem ele, usa o gateway na nuvem.
@@ -171,15 +166,13 @@ const DEFAULT_OLLAMA_URL = import.meta.env.VITE_OLLAMA_URL || "";
 const DEFAULT_OLLAMA_MODEL =
   import.meta.env.VITE_OLLAMA_MODEL || "qwen2.5:3b-instruct";
 
-const getAuthHeaders = async () => {
-  const { data } = await supabase.auth.getSession();
-  const accessToken = data.session?.access_token || SUPABASE_ANON_KEY;
-  return {
-    "Content-Type": "application/json",
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${accessToken}`,
-  };
-};
+// O token da sessão Lovable não vale na nuvem de IA (outro projeto Supabase);
+// a chave anon do projeto da nuvem vai nos dois cabeçalhos.
+const getAuthHeaders = async () => ({
+  "Content-Type": "application/json",
+  apikey: AI_CLOUD_ANON_KEY,
+  Authorization: `Bearer ${AI_CLOUD_ANON_KEY}`,
+});
 
 const readJsonReply = (data) =>
   String(

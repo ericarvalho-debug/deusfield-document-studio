@@ -1,5 +1,5 @@
 import "./key-boot.mjs";
-import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary, requestGeminiSecretary } from "./whatsapp-response.js";
+import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedProviders, requestCloudSecretary } from "./whatsapp-response.js";
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerTrainingRoute, isLoggedIn } from "./training-route.mjs";
 import { chatCompletion, REALISM_PROMPT } from "./training-ai.bundle.mjs";
@@ -71,10 +71,12 @@ if (supabaseDb && !SUPABASE_SERVICE_ROLE_KEY) {
 
 const authBackup = createAuthBackup(supabaseDb);
 
-// Com GEMINI_API_KEY a secretária responde pelo Gemini; se falhar, seguem os provedores de reserva.
+// A secretária responde pela NUVEM (multi-model-chat da Lovable, que usa Gemini
+// no gateway da cloud — a configuração em que tudo funcionava). Gemini direto com
+// a chave local foi removido do caminho principal: a cota da chave esgotava rápido
+// e gerava erro na secretária. Gemini direto continua disponível só como último
+// recurso da cadeia de fallback (chat-ai → callAI), não mais aqui.
 async function primarySecretary({ system, messages }) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (apiKey) return requestGeminiSecretary({ apiKey, model: process.env.GEMINI_MODEL || undefined, system, messages });
   return requestCloudSecretary({ baseUrl: SUPABASE_URL, apiKey: SUPABASE_ANON_KEY, system, messages });
 }
 

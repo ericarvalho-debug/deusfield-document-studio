@@ -39,12 +39,12 @@ import { Badge } from "@/kenia/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/kenia/components/ui/tabs";
 import AutoImprovePanel from "@/kenia/components/AutoImprovePanel";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { AI_CLOUD_URL, AI_CLOUD_ANON_KEY } from "../lib/ai-cloud";
 import { DEFAULT_JUDGE_MODEL, requestJudgeReply, resolveJudgeModel } from "../lib/judge-response";
 import { requestJudgeAction, type JudgeAction } from "../lib/judge-actions";
 import { withBackendFallback } from "../lib/ai-fallback";
 
-const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const ANON = AI_CLOUD_ANON_KEY;
 const aiFetch = withBackendFallback(() => toast.info("Modelo da nuvem indisponível: respondido pelo Gemini.", { id: "ia-reserva" }));
 
 type Attachment = { name: string; mime: string; dataUrl: string; kind: "image" | "pdf" };
@@ -230,7 +230,6 @@ export default function JuizVirtual() {
 
     try {
       const outgoing = buildOutgoingMessages(next.slice(0, -1));
-      const { data } = await supabase.auth.getSession();
       const appendDelta = (delta: string) => {
         streamingContentRef.current += delta;
         const now = Date.now();
@@ -245,8 +244,8 @@ export default function JuizVirtual() {
         }
       };
       await requestJudgeReply({
-        baseUrl: import.meta.env.VITE_SUPABASE_URL,
-        authorization: `Bearer ${data.session?.access_token || ANON}`,
+        baseUrl: AI_CLOUD_URL,
+        authorization: `Bearer ${ANON}`,
         apiKey: ANON, messages: outgoing, model, area, onDelta: appendDelta,
         onReset: () => {
           streamingContentRef.current = "";
@@ -289,10 +288,9 @@ export default function JuizVirtual() {
     if (prompt) { setImprovingPrompt(true); setShowImprovedPrompt(false); }
     else { setImprovingSentence(true); setShowImprovedSentence(false); }
     try {
-      const { data } = await supabase.auth.getSession();
       const result = await requestJudgeAction({
-        baseUrl: import.meta.env.VITE_SUPABASE_URL, apiKey: ANON,
-        authorization: `Bearer ${data.session?.access_token || ANON}`,
+        baseUrl: AI_CLOUD_URL, apiKey: ANON,
+        authorization: `Bearer ${ANON}`,
         model, area, action, messages, index,
       }, aiFetch);
       if (prompt) { setImprovedPromptData(result); setShowImprovedPrompt(true); }
