@@ -19,7 +19,7 @@ export interface ImageOptions {
   prompt: string;
   size?: string;
   quality?: string;
-  preferProvider?: "auto" | "meta" | "pollinations" | "emergent" | "lovable" | "gemini";
+  preferProvider?: "auto" | "meta" | "pollinations" | "emergent" | "lovable" | "lovable-gemini" | "gemini";
   skipTypoNormalization?: boolean; // Se true, usa o prompt exatamente como enviado
 }
 
@@ -988,6 +988,30 @@ async function imageLovable(opts: ImageOptions) {
   return { ok: true as const, b64, provider: "lovable" };
 }
 
+// Gemini (Nano Banana) pelo gateway da Lovable: não precisa de GEMINI_API_KEY.
+async function imageLovableGemini(opts: ImageOptions) {
+  if (!LOVABLE_KEY) return { ok: false as const, error: "LOVABLE_API_KEY ausente" };
+  try {
+    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-image",
+        modalities: ["image", "text"],
+        messages: [{ role: "user", content: opts.prompt }],
+      }),
+    });
+    if (!resp.ok) return { ok: false as const, error: `Lovable Gemini ${resp.status}: ${(await resp.text()).slice(0, 200)}` };
+    const data = await resp.json();
+    const url = String(data?.choices?.[0]?.message?.images?.[0]?.image_url?.url || "");
+    const b64 = url.match(/^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/)?.[1];
+    if (!b64) return { ok: false as const, error: "Lovable Gemini não retornou imagem" };
+    return { ok: true as const, b64, provider: "lovable-gemini" };
+  } catch (error) {
+    return { ok: false as const, error: `Lovable Gemini: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
 async function imageGemini(opts: ImageOptions) {
   if (!GEMINI_KEY) return { ok: false as const, error: "GEMINI_API_KEY ausente" };
   const models = ["gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3.1-flash-image-preview"];
@@ -1248,6 +1272,14 @@ export async function generateImage(opts: ImageOptions) {
     const r = await imageLovable(faceSafeOpts);
     if (r.ok) return r;
     return { ok: false as const, error: r.error || "Lovable falhou", provider: "lovable" };
+  }
+  if (pref === "lovable-gemini") {
+    const r = await imageLovableGemini(faceSafeOpts);
+    if (r.ok) return r;
+    console.warn("⚠️ Gemini falhou, usando gpt-image-2:", r.error);
+    const backup = await imageLovable(faceSafeOpts);
+    if (backup.ok) return backup;
+    return { ok: false as const, error: `${r.error} | ${backup.error}`, provider: "lovable" };
   }
   if (pref === "gemini") {
     if (!GEMINI_KEY) return { ok: false as const, error: "GEMINI_API_KEY ausente", provider: "gemini" };
