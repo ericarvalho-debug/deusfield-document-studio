@@ -2494,11 +2494,14 @@ async function generateBaseImage(prompt, preferredProvider) {
 }
 
 async function openRouterImage(prompt) {
-  if (!OPENROUTER_API_KEY) return { ok: false };
+  // Lida a cada pedido: a chave pode ter sido cadastrada no painel depois do boot.
+  // Quando ela acaba, key-pool.mjs repete o pedido com a próxima.
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) return { ok: false };
   try {
     const resp = await fetch(OPENROUTER_BASE, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${OPENROUTER_API_KEY}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(60000),
       body: JSON.stringify({
         model: process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-3.1-flash-image",
