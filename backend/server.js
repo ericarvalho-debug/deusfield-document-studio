@@ -2421,6 +2421,10 @@ async function generateBaseImage(prompt, preferredProvider) {
     return { ok: false };
   }
 
+  // Gemini pelo OpenRouter (pago): primeira opção quando a chave tem créditos.
+  const router = await openRouterImage(fullPrompt);
+  if (router.ok) return router;
+
   // Nuvem (Gemini/ChatGPT): imagens realistas mesmo sem chave de imagem neste servidor.
   const cloud = await cloudImage(fullPrompt);
   if (cloud.ok) return cloud;
@@ -2487,6 +2491,27 @@ async function generateBaseImage(prompt, preferredProvider) {
 
   // Pollinations (gratuito, sem key): 1 imagem a cada 45 s por rede, então espera e repete.
   return pollinationsImage(freePrompt);
+}
+
+async function openRouterImage(prompt) {
+  if (!OPENROUTER_API_KEY) return { ok: false };
+  try {
+    const resp = await fetch(OPENROUTER_BASE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${OPENROUTER_API_KEY}` },
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-3.1-flash-image",
+        modalities: ["image", "text"],
+        messages: [{ role: "user", content: prompt }],
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    const b64 = String(data?.choices?.[0]?.message?.images?.[0]?.image_url?.url || "").split(";base64,")[1];
+    if (resp.ok && b64) return { ok: true, b64, provider: "openrouter" };
+    console.warn("[OpenRouter Image]", resp.status, String(data?.error?.message || "sem imagem").slice(0, 200));
+  } catch (e) { console.warn("[OpenRouter Image]", e?.message); }
+  return { ok: false };
 }
 
 // Chave publicável (a mesma que o site envia no navegador), não é segredo.
@@ -2574,7 +2599,7 @@ async function generateCreativeImage(userInput, preferredProvider) {
   console.log(`[Pipeline] Avaliação: ${eval_.score}/10 | Problemas: ${eval_.problems?.join(", ") || "nenhum"}`);
 
   // Passo 4: Se score < 8, melhorar e regenerar (máx 1 retry)
-  if (eval_.score < 8 && eval_.problems?.length > 0 && result.provider !== "pollinations" && result.provider !== "nuvem") {
+  if (eval_.score < 8 && eval_.problems?.length > 0 && result.provider !== "pollinations" && result.provider !== "nuvem" && result.provider !== "openrouter") {
     console.log(`[Pipeline] Score baixo, melhorando prompt...`);
     const enhanced = await enhanceImagePrompt(interpreted, eval_.problems);
     console.log(`[Pipeline] Prompt melhorado: "${enhanced}"`);
