@@ -3,6 +3,7 @@ import { responseText, secretaryResponse, sendSidecarText, withDeadline, hostedP
 import { isAllowedOrigin } from "./cors-policy.js";
 import { registerTrainingRoute, isLoggedIn } from "./training-route.mjs";
 import { chatCompletion, REALISM_PROMPT } from "./training-ai.bundle.mjs";
+import { buildFreeImagePrompt, buildImagePrompt } from "./image-prompt.mjs";
 import { createWaStore } from "./wa-store.mjs";
 import { transcribeAudio } from "./transcribe.mjs";
 import { registerAssistantRoute } from "./assistant-route.mjs";
@@ -2391,13 +2392,14 @@ async function interpretImagePrompt(userInput) {
 
 // 2. Gerador Base: tenta provedores e retorna imagem
 async function generateBaseImage(prompt, preferredProvider) {
-  const fullPrompt = `${MASTER_STYLE_PROMPT}, scene: ${prompt}`;
+  const fullPrompt = buildImagePrompt(prompt, MASTER_STYLE_PROMPT);
+  const freePrompt = buildFreeImagePrompt(prompt);
 
   if (preferredProvider === "pollinations") {
     try {
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), 45000);
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(freePrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
       console.log("[Pollinations Image] Requesting:", url);
       const resp = await fetch(url, {
         signal: controller.signal, redirect: "follow",
@@ -2480,15 +2482,15 @@ async function generateBaseImage(prompt, preferredProvider) {
   }
 
   // Pollinations (gratuito, sem key): 1 imagem a cada 45 s por rede, então espera e repete.
-  return pollinationsImage(fullPrompt);
+  return pollinationsImage(freePrompt);
 }
 
-async function pollinationsImage(fullPrompt, deadline = Date.now() + 100000) {
+async function pollinationsImage(prompt, deadline = Date.now() + 100000) {
   let error = "O serviço gratuito de imagens não respondeu.";
   while (Date.now() < deadline) {
     let wait = 5000;
     try {
-      const resp = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`, {
+      const resp = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`, {
         signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())), redirect: "follow",
       });
       if (resp.ok) {

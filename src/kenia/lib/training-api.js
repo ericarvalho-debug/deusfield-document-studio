@@ -38,8 +38,27 @@ export const invokeAssistant = (body) => invokeBackend("assistant", body);
 export const invokeTraining = ({ body }) => invokeBackend("training-ai", body);
 export const invokeDocumentBuilder = ({ body }) => invokeBackend("document-builder", body);
 
-/** Gera a imagem no backend (a nuvem não tem provedor de imagem). */
+/** O pedido vem primeiro; o estilo é curto para não abafar a cena. */
+export function creativePrompt(topic) {
+  return `${String(topic || "").trim()}\n\nFotografia realista para post de um escritório de advocacia brasileiro, com luz natural. Sem texto, letras ou marca d'água.`;
+}
+
+/**
+ * Gera a imagem na nuvem (modelo que segue o pedido). O serviço gratuito do
+ * backend fica para quando o usuário o escolhe ou a nuvem falha.
+ */
 export async function generateCreative(body) {
+  if (body.provider !== "pollinations") {
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-image-free", {
+        body: { prompt: creativePrompt(body.topic), preferProvider: "lovable", skipTypoNormalization: true, size: "1024x1024" },
+      });
+      if (!error && data?.image) return { image: data.image };
+      console.warn("[creatives] nuvem não gerou a imagem:", error?.message || data?.error);
+    } catch (e) {
+      console.warn("[creatives] nuvem indisponível:", e?.message || e);
+    }
+  }
   try {
     const response = await fetch(`${TRAINING_URL}/api/creatives/generate`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
