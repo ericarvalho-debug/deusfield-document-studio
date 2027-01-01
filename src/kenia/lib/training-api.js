@@ -44,14 +44,14 @@ export function creativePrompt(topic) {
 }
 
 /**
- * Gera a imagem na nuvem (modelo que segue o pedido). O serviço gratuito do
+ * Gera a imagem na nuvem com o Gemini (o ChatGPT é a reserva). O serviço gratuito do
  * backend fica para quando o usuário o escolhe ou a nuvem falha.
  */
 export async function generateCreative(body) {
   if (body.provider !== "pollinations") {
     try {
       const { data, error } = await supabase.functions.invoke("generate-image-free", {
-        body: { prompt: creativePrompt(body.topic), preferProvider: "lovable", skipTypoNormalization: true, size: "1024x1024" },
+        body: { prompt: creativePrompt(body.topic), preferProvider: "lovable-gemini", skipTypoNormalization: true, size: "1024x1024" },
       });
       if (!error && data?.image) return { image: data.image };
       console.warn("[creatives] nuvem não gerou a imagem:", error?.message || data?.error);

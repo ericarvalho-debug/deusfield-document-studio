@@ -30,3 +30,17 @@ describe("generateCreative", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 });
+
+describe("generate-image com Gemini", () => {
+  it("chama o Gemini pelo gateway da Lovable", async () => {
+    vi.stubGlobal("Deno", { env: { get: (k: string) => (k === "LOVABLE_API_KEY" ? "k" : undefined) } });
+    const gateway = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({
+      choices: [{ message: { images: [{ image_url: { url: "data:image/png;base64,abc" } }] } }],
+    })));
+    vi.stubGlobal("fetch", gateway);
+    const { generateImage } = await import("../../supabase/functions/_shared/llm.ts");
+    const result = await generateImage({ prompt: "advogada", preferProvider: "lovable-gemini", skipTypoNormalization: true });
+    expect(result).toMatchObject({ ok: true, b64: "abc" });
+    expect(JSON.parse(String(gateway.mock.calls[0][1].body)).model).toBe("google/gemini-2.5-flash-image");
+  });
+});
