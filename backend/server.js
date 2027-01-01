@@ -2421,6 +2421,10 @@ async function generateBaseImage(prompt, preferredProvider) {
     return { ok: false };
   }
 
+  // Nuvem (Gemini/ChatGPT): imagens realistas mesmo sem chave de imagem neste servidor.
+  const cloud = await cloudImage(fullPrompt);
+  if (cloud.ok) return cloud;
+
   // Lovable
   if (LOVABLE_API_KEY) {
     try {
@@ -2483,6 +2487,26 @@ async function generateBaseImage(prompt, preferredProvider) {
 
   // Pollinations (gratuito, sem key): 1 imagem a cada 45 s por rede, então espera e repete.
   return pollinationsImage(freePrompt);
+}
+
+// Chave publicável (a mesma que o site envia no navegador), não é segredo.
+const CLOUD_URL = process.env.IMAGE_CLOUD_URL || "https://c--8305fe5d-55ad-4778-8558-bc886cc2cc96-prod.lovable.cloud";
+const CLOUD_KEY = process.env.IMAGE_CLOUD_KEY || "sb_publishable_xpxc3ziGyIXPSiO3g345UA_pIK_owkf";
+
+async function cloudImage(prompt) {
+  try {
+    const resp = await fetch(`${CLOUD_URL}/functions/v1/generate-image-free`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CLOUD_KEY, Authorization: `Bearer ${CLOUD_KEY}` },
+      signal: AbortSignal.timeout(130000),
+      body: JSON.stringify({ prompt, preferProvider: "lovable-gemini", skipTypoNormalization: true, size: "1024x1024" }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    const b64 = String(data.image || "").split(";base64,")[1];
+    if (resp.ok && b64) return { ok: true, b64, provider: "nuvem" };
+    console.warn("[Imagem na nuvem]", resp.status, String(data.error || "sem imagem").slice(0, 200));
+  } catch (e) { console.warn("[Imagem na nuvem]", e?.message); }
+  return { ok: false };
 }
 
 async function pollinationsImage(prompt, deadline = Date.now() + 100000) {
@@ -2550,7 +2574,7 @@ async function generateCreativeImage(userInput, preferredProvider) {
   console.log(`[Pipeline] Avaliação: ${eval_.score}/10 | Problemas: ${eval_.problems?.join(", ") || "nenhum"}`);
 
   // Passo 4: Se score < 8, melhorar e regenerar (máx 1 retry)
-  if (eval_.score < 8 && eval_.problems?.length > 0 && result.provider !== "pollinations") {
+  if (eval_.score < 8 && eval_.problems?.length > 0 && result.provider !== "pollinations" && result.provider !== "nuvem") {
     console.log(`[Pipeline] Score baixo, melhorando prompt...`);
     const enhanced = await enhanceImagePrompt(interpreted, eval_.problems);
     console.log(`[Pipeline] Prompt melhorado: "${enhanced}"`);
