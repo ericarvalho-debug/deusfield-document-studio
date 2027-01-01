@@ -86,6 +86,7 @@ FINAL QUALITY:
     // ALWAYS use nano-banana pipeline with ultra-photorealistic locks for ALL generations
     const result = await generateWithNanoBanana({
       prompt: promptParts.join("\n\n"),
+      subject: prompt,
       imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
       preferProvider: provider || "auto",
       outputPreset: { w: 1024, h: 1280 }, // 4:5 vertical for Instagram

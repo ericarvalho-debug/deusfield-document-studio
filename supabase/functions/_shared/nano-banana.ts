@@ -11,6 +11,8 @@ type Content =
 
 export interface NanoBananaOptions {
   prompt: string;
+  /** Só o pedido do usuário, sem as travas de estilo; usado na geração sem imagem de referência. */
+  subject?: string;
   imageUrls?: string[]; // data URLs or http(s) URLs
   mode?: "edit" | "fusion" | "template" | "generate" | "scene-clone" | "garment" | "detail-transfer" | "person-replace";
   allowTextOnlyFallback?: boolean; // Pollinations cannot read image references; keep false for edit/template flows.
@@ -80,6 +82,13 @@ function withFacePreservation(prompt: string, mode?: NanoBananaOptions["mode"]) 
     ? "\nUser explicitly requested a face/identity change — apply ONLY the face change the user described; keep every other element (scene, pose, outfit, background, lighting) untouched."
     : "";
   return `${prompt}${explicitFaceNote}\n\n${ULTRA_PHOTOREALISTIC_LOCK}\n${HYPERREAL_LOCK}\n${SKIN_TEXTURE_LOCK}\n${SCENE_REALISM_LOCK}\n${REAL_SCALE_LOCK}\n${modeLock}\n${ACCESSORY_LOCK}\n${REALISM_PROMPT}\nNegative: blurry, out of focus, low resolution, pixelated, artificial face, plastic skin, wax figure, distorted face, asymmetrical eyes, deformed hands, extra fingers, missing fingers, unrealistic anatomy, oversaturated colors, excessive skin smoothing, CGI, 3D render, cartoon, illustration, painting, artificial lighting, motion blur, bad composition, duplicate people, watermark, text artifacts, animals, fantasy elements, surrealism, hybrid creatures, unrelated objects, random backgrounds, distorted anatomy, cartoon effects, illustrations, CGI, excessive blur, illustration, 3d render, cgi, cartoon, anime, stylized, digital art, airbrushed, plastic skin, waxy skin, doll-like, uncanny, distorted face, warped face, melted face, asymmetrical eyes, duplicated eyes, distorted pupils, fake teeth, over-smoothed skin, frequency separation artifacts, foundation look, airbrush look, smoothed pores, removed freckles, removed moles, ${identityNegative} accessory fused into skin, accessory imprint left on face after removal, invented features under removed accessory, deformed hands, extra fingers, wrong proportions, wrong scale, background people same size as foreground, giant background figures, tiny foreground figures, floating figures, oversized head, tiny head, mismatched perspective, inconsistent eye level, mismatched lighting between subject and background, cutout halo, composite edge, blurry, low quality, watermark.`;
+}
+
+// Sem referência, o pedido vai curto e em primeiro lugar: as travas longas (e suas
+// negativas, como "NO animals") fazem o modelo ignorar a cena ou desenhar o proibido.
+function textOnlyPrompt(opts: NanoBananaOptions) {
+  const request = (opts.subject || opts.prompt).trim().slice(0, 1200);
+  return `${request}\n\nRealistic photograph, natural light, sharp focus.`;
 }
 
 function extractImageFromMessage(msg: any): string | null {
@@ -228,7 +237,8 @@ function buildLocalFusionFallback(opts: NanoBananaOptions): string | null {
 async function callLovableGateway(opts: NanoBananaOptions): Promise<{ url: string | null; error?: string }> {
   const key = Deno.env.get("LOVABLE_API_KEY");
   if (!key) return { url: null, error: "LOVABLE_API_KEY ausente" };
-  const safeOpts = { ...opts, prompt: withFacePreservation(opts.prompt, opts.mode) };
+  const prompt = opts.imageUrls?.length ? withFacePreservation(opts.prompt, opts.mode) : textOnlyPrompt(opts);
+  const safeOpts = { ...opts, prompt };
   try {
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -662,7 +672,7 @@ async function callPollinations(opts: NanoBananaOptions): Promise<{ url: string 
   // is preserved only via the elaborated prompt (the prompt engineer already
   // describes the subject from IMAGE 1 in detail).
   try {
-    const prompt = withFacePreservation(opts.prompt, opts.mode).slice(0, 1800);
+    const prompt = textOnlyPrompt(opts);
     const seed = Math.floor(Math.random() * 1e9);
     const size = pollinationsSize(opts);
     // Try highest quality models first (flux-pro, flux-realism), fall back to flux.
@@ -719,6 +729,12 @@ export async function generateWithNanoBanana(
     const draft = await take("Pollinations", "pollinations", () => callPollinations(opts));
     if (draft) return draft;
     return { url: null, provider: "none", error: errs.filter(Boolean).join(" | ") || "Pollinations falhou" };
+  }
+
+  // Sem referência, o modelo da nuvem vem primeiro: o gratuito segue mal o pedido.
+  if (!hasRefs && Deno.env.get("LOVABLE_API_KEY")) {
+    const cloud = await take("Lovable", "lovable", () => callLovableGateway(opts));
+    if (cloud) return cloud;
   }
 
   // ===== Geração pura (sem imagens de referência): Pollinations PRIMEIRO

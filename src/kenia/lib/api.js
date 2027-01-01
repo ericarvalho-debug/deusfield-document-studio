@@ -1188,7 +1188,7 @@ const staticPost = (url, body = {}) => {
     return (async () => {
       const topic = body.topic || body.title || body.prompt || "post jurídico";
       const { image: b64, error: genError } = await generateCreative({
-        title: body.title || "", topic, network: body.network || "", format: body.format || "",
+        title: body.title || "", topic, network: body.network || "", format: body.format || "", provider: body.provider || "",
       });
       if (!b64) return response({ ...body, image_b64: "", error: genError }, 200);
       const storedImage = await compactImageForStorage(b64);
